@@ -815,7 +815,16 @@ $("newProject").addEventListener("click", openProjectDialog);
 $("newProjectAlt").addEventListener("click", openProjectDialog);
 $("projectForm").addEventListener("submit", createProject);
 $("deleteProject").addEventListener("click", deleteProject);
-$("saveRequirements").addEventListener("click", saveRequirements);
+let requirementsSaveTimer = null;
+$("projectRequirements").addEventListener("input", () => {
+  clearTimeout(requirementsSaveTimer);
+  $("requirementsStatus").textContent = "سيتم الحفظ تلقائياً...";
+  requirementsSaveTimer = setTimeout(saveRequirements, 650);
+});
+$("saveRequirements").addEventListener("click", () => {
+  clearTimeout(requirementsSaveTimer);
+  saveRequirements();
+});
 $("generatePrototype").addEventListener("click", generateOfflinePrototype);
 $("exportProject").addEventListener("click", exportCurrentProject);
 $("exportAll").addEventListener("click", exportAllProjects);
