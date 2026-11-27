@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111114">
+  <meta name="description" content="REDRO FORGE — مساحة تطوير تطبيقات مدعومة بالذكاء الاصطناعي">
+  <title>REDRO FORGE</title>
+  <link rel="icon" href="./assets/forge-mark.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><span>R</span><i></i></div>
+        <div><strong>REDRO <b>FORGE</b></strong><small>PERSONAL BUILD STUDIO</small></div>
+        <button class="icon-btn mobile-close" id="closeSidebar" aria-label="إغلاق القائمة">×</button>
+      </div>
+      <button class="new-project" id="newProject"><span>＋</span> مشروع جديد</button>
+      <div class="side-label">مساحة العمل</div>
+      <button class="nav-item active" data-view="workspace"><span>⌘</span> المحادثة</button>
+      <button class="nav-item" data-view="projects"><span>▦</span> مشاريعي <em id="projectCount">0</em></button>
+      <div class="side-label project-label">المشاريع الأخيرة</div>
+      <div class="project-list" id="projectList"><div class="empty-side">لا توجد مشاريع بعد</div></div>
+      <div class="sidebar-bottom">
+        <div class="status-card"><span class="status-dot"></span><div><strong>وضع محلي</strong><small>الذكاء الاصطناعي غير موصول</small></div></div>
+        <div class="user-chip"><div class="avatar">R</div><div><strong>Redro Workspace</strong><small>مساحة شخصية</small></div><span class="more">•••</span></div>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="openSidebar" aria-label="فتح القائمة">☰</button>
+        <div class="breadcrumb"><span>REDRO FORGE</span><i>/</i><strong id="crumb">مساحة العمل</strong></div>
+        <div class="top-actions"><span class="local-pill"><i></i> LOCAL</span><button class="icon-btn" id="languageToggle" aria-label="Switch language">EN</button></div>
+      </header>
+      <section class="view active" id="workspaceView">
+        <div class="welcome">
+          <div class="eyebrow"><span></span> YOUR PERSONAL ENGINEERING SPACE</div>
+          <h1>حوّل فكرتك إلى<br><span>مشروع حقيقي.</span></h1>
+          <p>ابدأ بوصف التطبيق الذي تريد بناءه. سنرتّب المتطلبات أولاً، ثم نحدد التقنية وخطة التنفيذ.</p>
+          <div class="quick-chips"><button data-prompt="أريد بناء تطبيق إدارة مهام يعمل دون إنترنت">تطبيق دون إنترنت <span>↗</span></button><button data-prompt="أريد بناء تطبيق Android مع لوحة تحكم">تطبيق Android <span>↗</span></button><button data-prompt="أريد بناء موقع ويب متجاوب">موقع ويب <span>↗</span></button></div>
+        </div>
+        <div class="composer-wrap">
+          <div class="composer">
+            <textarea id="promptInput" rows="2" placeholder="صف فكرتك بالتفصيل... ما المشكلة التي تريد حلها؟"></textarea>
+            <div class="composer-footer"><div class="composer-hints"><span class="spark">✳</span> مساعد بناء المشاريع <span class="hint-sep">·</span> جلسة مستقلة</div><button class="send-btn" id="sendPrompt" aria-label="إرسال">↑</button></div>
+          </div>
+          <div class="composer-note">Enter للإرسال · Shift + Enter لسطر جديد</div>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card"><div class="feature-icon">⌘</div><strong>فهم المتطلبات</strong><p>تحويل الفكرة إلى مواصفات واضحة قبل كتابة الكود.</p></article>
+          <article class="feature-card"><div class="feature-icon">⚙</div><strong>اختيار التقنية</strong><p>اختيار الأدوات المناسبة حسب نوع المشروع والجهاز.</p></article>
+          <article class="feature-card"><div class="feature-icon">⟳</div><strong>اختبار وإصلاح</strong><p>خطة لاختبار التطبيق ومعالجة الأخطاء بشكل متكرر.</p></article>
+        </div>
+        <div class="notice"><span>ⓘ</span><p><strong>نسخة تأسيسية:</strong> هذه الواجهة تعمل محلياً. لم يتم ربط مزوّد ذكاء اصطناعي أو خدمة بناء سحابية بعد، لذلك لن ندّعي تنفيذ أو اختبار كود غير موجود.</p></div>
+      </section>
+      <section class="view" id="projectsView">
+        <div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h2>مشاريعي</h2><p>المشاريع المحفوظة على هذا المتصفح.</p></div><button class="primary-btn" id="newProjectAlt">＋ مشروع جديد</button></div>
+        <div class="projects-grid" id="projectsGrid"><div class="projects-empty"><span>▦</span><strong>مساحة العمل فارغة</strong><p>أنشئ أول مشروع وابدأ بتنظيم فكرتك.</p><button class="primary-btn" id="emptyCreate">إنشاء مشروع</button></div></div>
+      </section>
+      <section class="view" id="projectView">
+        <div class="project-detail-head"><button class="back-btn" id="backProjects">← كل المشاريع</button><span class="project-tag">PROJECT WORKSPACE</span></div>
+        <div class="page-heading"><div><div class="eyebrow">PROJECT OVERVIEW</div><h2 id="detailTitle">مشروع جديد</h2><p id="detailDate"></p></div><button class="danger-btn" id="deleteProject">حذف المشروع</button></div>
+        <div class="project-info-grid"><article><small>الحالة</small><strong><i class="status-dot"></i> قيد التخطيط</strong></article><article><small>طريقة التخزين</small><strong>هذا المتصفح فقط</strong></article><article><small>البناء</small><strong>غير مفعّل بعد</strong></article></div>
+        <div class="notice"><span>ⓘ</span><p>بيانات المشروع الوصفية محفوظة محلياً في هذا المتصفح. لا تضع كلمات مرور أو مفاتيح API أو بيانات حساسة هنا. المزامنة السحابية والنسخ الاحتياطي لم تتم إضافتهما بعد.</p></div>
+      </section>
+      <footer class="footer"><span>REDRO FORGE <b>·</b> EARLY FOUNDATION</span><span>BUILT FOR CREATORS <i>✳</i></span></footer>
+    </main>
+  </div>
+  <dialog id="projectDialog" class="modal">
+    <form method="dialog" id="projectForm">
+      <div class="modal-top"><span class="eyebrow">NEW WORKSPACE</span><button class="icon-btn" value="cancel" aria-label="إغلاق">×</button></div>
+      <h3>مشروع جديد</h3><p>ابدأ بتسمية مشروعك. يمكنك تعديل الاسم لاحقاً.</p>
+      <label for="projectName">اسم المشروع</label><input id="projectName" maxlength="60" required placeholder="مثال: Redro Tasks">
+      <div class="modal-actions"><button class="secondary-btn" value="cancel">إلغاء</button><button class="primary-btn" id="createProject" value="default">إنشاء المشروع</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
