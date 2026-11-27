@@ -1,5 +1,6 @@
-server/.env
 .env
+license-private.pem
+license-*.txt
+tessdata/
+.tesseract-cache/
 node_modules/
-.DS_Store
-*.log
