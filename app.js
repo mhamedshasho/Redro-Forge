@@ -281,10 +281,91 @@ async function checkLocalAi() {
     $("providerStatus").textContent = names ? "المزوّدات المفعّلة: " + names : "الخادم يعمل، لكن لم تتم إضافة أي مزوّد بعد.";
     return data;
   } catch {
-    setAiStatus(false, "AI OFFLINE");
-    $("providerStatus").textContent = "الخادم المحلي غير متصل. شغّل REDRO FORGE Local AI على جهازك.";
+    setAiStatus(false, "LOCAL PLANNER READY");
+    $("providerStatus").textContent = "التخطيط المحلي جاهز ويعمل دون إعداد. محرك الذكاء الخارجي اختياري ويتطلب خادماً منفصلاً.";
     return null;
   }
+}
+
+function detectProjectType(prompt) {
+  const value = prompt.toLowerCase();
+  const rules = [
+    { type: "إدارة مخزون ومستودعات", keys: ["مخزون", "مستودع", "بضاعة", "مبيعات", "stock", "inventory"], features: ["إضافة الأصناف وتصنيفها","تسجيل الإدخال والإخراج وحركات المخزون","تنبيه عند انخفاض الكمية","بحث سريع وفلاتر","تقارير الجرد والحركة"] },
+    { type: "حجوزات ومواعيد", keys: ["حجز", "مواعيد", "صالون", "حلاق", "عيادة", "booking", "appointment"], features: ["عرض المواعيد حسب اليوم","إنشاء الحجز وتعديله وإلغاؤه","منع تعارض المواعيد","تحديد أوقات العمل والعطل","سجل الحجوزات السابقة"] },
+    { type: "إدارة مالية ومحاسبة", keys: ["محاسبة", "حسابات", "مصروف", "قبض", "دفعات", "مال", "cash", "finance"], features: ["تسجيل الإيرادات والمصروفات","حساب الأرصدة تلقائياً","كشف حركة لكل حساب","تقارير يومية وشهرية","تصدير نسخة احتياطية"] },
+    { type: "متجر إلكتروني", keys: ["متجر", "بيع", "سلة", "منتجات", "طلب", "ecommerce", "shop"], features: ["كتالوج منتجات وتصنيفات","بحث وتفاصيل المنتج","سلة مشتريات","إدارة الطلبات وحالاتها","لوحة إدارة للمنتجات"] },
+    { type: "إدارة مهام", keys: ["مهام", "مهامي", "تذكير", "todo", "task", "تنظيم"], features: ["إنشاء المهام وتعديلها","حالات: جديدة وقيد التنفيذ ومنجزة","أولوية وموعد استحقاق","بحث وتصنيف","أرشفة المهام المنجزة"] },
+    { type: "تعليم ودورات", keys: ["تعليم", "مدرسة", "طلاب", "دروس", "دورات", "تعلم", "course"], features: ["تنظيم المواد والدروس","ملفات وملاحظات لكل درس","تقدم المتعلم","اختبارات قصيرة","لوحة متابعة"] },
+    { type: "تواصل ومحادثات", keys: ["دردشة", "محادثة", "رسائل", "chat", "messaging"], features: ["قائمة المحادثات","واجهة رسائل واضحة","إرسال واستقبال الرسائل عند توفر الاتصال","إعدادات الخصوصية","حفظ محلي للمحادثات عند الحاجة"] },
+    { type: "موقع تعريفي أو معرض أعمال", keys: ["موقع", "بروفايل", "معرض", "portfolio", "landing", "تعريفي"], features: ["قسم رئيسي يوضح الفكرة","عرض الخدمات أو الأعمال","قسم معلومات وتواصل","تصميم متجاوب للهاتف","تحسين الوصول وسرعة التحميل"] }
+  ];
+  return rules.find((rule) => rule.keys.some((key) => value.includes(key))) || {
+    type: "تطبيق مخصص",
+    features: ["واجهة رئيسية واضحة","إدارة البيانات الأساسية","بحث وفرز","صفحة إعدادات","تصدير واستيراد البيانات"]
+  };
+}
+
+function buildOfflinePlan(prompt) {
+  const match = detectProjectType(prompt);
+  const title = prompt.replace(/\s+/g, " ").trim().split(/[.!؟?\n]/)[0].slice(0, 52) || "مشروع REDRO جديد";
+  const features = match.features.map((feature, index) => (index + 1) + ". " + feature).join("\n");
+  return {
+    title,
+    answer: [
+      "جهّزت لك مخططاً أولياً محلياً لمشروعك، وحفظته ضمن «مشاريعي».",
+      "",
+      "نوع المشروع: " + match.type,
+      "",
+      "الفكرة والهدف",
+      prompt.trim(),
+      "",
+      "الوظائف الأساسية المقترحة",
+      features,
+      "",
+      "الواجهات المقترحة",
+      "1. الصفحة الرئيسية ولوحة الملخص.",
+      "2. صفحة عرض وإدارة البيانات.",
+      "3. نموذج إضافة وتعديل.",
+      "4. صفحة التقارير أو السجل.",
+      "5. الإعدادات والنسخ الاحتياطي.",
+      "",
+      "الاختيارات التقنية الافتراضية",
+      "• PWA متجاوب يعمل على الهاتف والحاسوب.",
+      "• HTML وCSS وJavaScript دون إطار ثقيل.",
+      "• IndexedDB للبيانات المحلية عند الحاجة إلى سجلات كثيرة.",
+      "• دعم العربية وRTL والوضع الداكن.",
+      "• لا تسجيل دخول ولا خادم ولا خدمات مدفوعة افتراضياً.",
+      "",
+      "خطة التنفيذ",
+      "1. تثبيت المتطلبات وتحديد أنواع البيانات.",
+      "2. بناء الواجهات والتنقل بين الصفحات.",
+      "3. تنفيذ الإضافة والتعديل والحذف والبحث.",
+      "4. إضافة التحقق من المدخلات والحالات الفارغة.",
+      "5. اختبار الاستخدام على شاشة هاتف صغيرة.",
+      "6. إضافة التصدير والاستيراد قبل اعتماد النسخة.",
+      "",
+      "مهم: هذا مخطط أولي أنشأه محرك التخطيط المدمج ويعمل دون إنترنت. لم يتم توليد ملفات كود أو تنفيذ بناء فعلي بعد؛ توليد الكود بالذكاء الاصطناعي يحتاج محرك استدلال متاحاً."
+    ].join("\n")
+  };
+}
+
+function runOfflinePlanner(prompt) {
+  const plan = buildOfflinePlan(prompt);
+  const project = {
+    id: createId(),
+    name: plan.title || "مشروع REDRO جديد",
+    createdAt: new Date().toISOString(),
+    requirements: "الفكرة الأصلية:\n" + prompt.trim() + "\n\n==============================\nمخطط REDRO FORGE الأولي\n==============================\n\n" + plan.answer
+  };
+  projects.unshift(project);
+  if (!saveProjects()) {
+    projects.shift();
+    addChatMessage("assistant", "تعذّر حفظ المشروع في مساحة التخزين. انسخ فكرتك وجرّب مساحة تخزين متاحة.");
+    return;
+  }
+  renderProjects();
+  addChatMessage("assistant", plan.answer);
+  notify("تم إنشاء مخطط المشروع وحفظه");
 }
 
 const PENDING_TASK_KEY = "redro-forge-pending-task-v1";
@@ -293,8 +374,9 @@ async function submitPrompt(promptOverride = null, resumed = false) {
   const value = typeof promptOverride === "string" ? promptOverride.trim() : $("promptInput").value.trim();
   if (!value || sendingPrompt) return;
   if (!localAiToken || !localAiLicense) {
-    $("aiSettingsDialog").showModal();
-    notify("أدخل رمز الاتصال والترخيص أولاً");
+    if (!resumed) $("promptInput").value = "";
+    addChatMessage("user", value);
+    runOfflinePlanner(value);
     return;
   }
   sendingPrompt = true;
