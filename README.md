@@ -29,7 +29,8 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 - Export one project or all projects as JSON.
 - Import project files or a complete JSON backup.
 - Project data persists in the current browser using localStorage.
-- Chat composer connects to the local multi-provider AI bridge when configured.
+- Built-in offline project planner: accepts a project idea, creates a structured Arabic project brief, and saves it without a computer, API key, account, or server.
+- Optional chat connection to the local multi-provider AI bridge when separately configured; it is not required for the offline planner.
 - Syrian Arabic response style, browser speech-to-text, spoken answers, voice-output toggle, and immediate stop control.
 - Prompts are kept locally while provider quotas are exhausted and automatically retried; they resume when the PWA is reopened.
 - Offline image/text conversion plus local PDF-to-editable-DOCX/TXT conversion with text extraction and Arabic/English OCR for scanned pages. PDF conversion runs on the local Node service.
