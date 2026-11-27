@@ -23,16 +23,20 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 ## Current MVP foundation
 
 - Responsive Arabic-first dark interface with Redro red accents.
-- Installable PWA manifest and service worker shell.
+- Installable PWA manifest and service worker application-shell cache.
 - Local project creation, listing, opening, and deletion.
-- Project metadata persists in the current browser using localStorage.
+- Project brief/requirements editor saved per project.
+- Export one project or all projects as JSON.
+- Import project files or a complete JSON backup.
+- Project data persists in the current browser using localStorage.
 - Chat composer and starter prompts are interface-only until a secure AI backend is connected.
 
 ## Important limitations
 
-- No AI provider is connected yet; the composer does not generate code.
-- No cloud build, APK generation, account system, password protection, or cross-device sync is implemented yet.
-- Project metadata is stored in this browser only. It is not encrypted or suitable for secrets or sensitive data.
+- No AI provider is connected yet; the composer does not generate code and does not send prompts to a service.
+- No cloud build, APK generation, account system, project password protection, or cross-device sync is implemented yet.
+- Project metadata and requirements are stored in this browser only. They are not encrypted and are unsuitable for secrets or sensitive data.
+- JSON backups are manual; keep copies somewhere safe.
 - The service worker caches the application shell; it does not provide cloud backup.
 - GitHub Pages has not been enabled or deployed by this commit.
 
