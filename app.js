@@ -287,48 +287,76 @@ async function checkLocalAi() {
   }
 }
 
-async function submitPrompt() {
-  const value = $("promptInput").value.trim();
+const PENDING_TASK_KEY = "redro-forge-pending-task-v1";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function submitPrompt(promptOverride = null, resumed = false) {
+  const value = typeof promptOverride === "string" ? promptOverride.trim() : $("promptInput").value.trim();
   if (!value || sendingPrompt) return;
-  if (!localAiToken) {
+  if (!localAiToken || !localAiLicense) {
     $("aiSettingsDialog").showModal();
-    notify("أدخل رمز الاتصال المحلي أولاً");
+    notify("أدخل رمز الاتصال والترخيص أولاً");
     return;
   }
   sendingPrompt = true;
   $("sendPrompt").disabled = true;
   $("sendPrompt").textContent = "…";
-  $("promptInput").value = "";
-  addChatMessage("user", value);
+  if (!resumed) $("promptInput").value = "";
+  localStorage.setItem(PENDING_TASK_KEY, JSON.stringify({ prompt: value, createdAt: new Date().toISOString() }));
+  if (!resumed) addChatMessage("user", value);
   const pending = document.createElement("article");
   pending.className = "chat-message assistant pending";
-  pending.textContent = "يعمل المساعد على مقارنة إجابات المزوّدات...";
+  pending.textContent = resumed ? "استكمال مهمة محفوظة..." : "يعمل REDRO FORGE على المهمة...";
   $("chatOutput").append(pending);
   try {
-    const response = await fetch(LOCAL_AI_URL + "/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + localAiToken, "X-Forge-License": localAiLicense },
-      body: JSON.stringify({ prompt: value })
-    });
-    const data = await response.json().catch(() => ({}));
-    pending.remove();
-    if (!response.ok) throw new Error(data.error || "تعذّر تنفيذ الطلب");
-    if (data.status !== "ok" || !data.answer) throw new Error("لم ينجح أي مزوّد في معالجة الطلب");
-    addChatMessage("assistant", data.answer, data.providers);
-    if (data.used > 1) notify("تم دمج " + data.used + " إجابات مستقلة");
+    while (true) {
+      let response, data;
+      try {
+        response = await fetch(LOCAL_AI_URL + "/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + localAiToken, "X-Forge-License": localAiLicense },
+          body: JSON.stringify({ prompt: value })
+        });
+        data = await response.json().catch(() => ({}));
+      } catch (networkError) {
+        pending.textContent = "انقطع الاتصال مؤقتاً. المهمة محفوظة محلياً، وستُعاد المحاولة بعد دقيقة...";
+        await sleep(60000);
+        continue;
+      }
+      if (response.status === 401 || response.status === 403) throw new Error(data.error || "رمز الوصول أو الترخيص غير صالح");
+      if (data.status === "waiting" || response.status === 429) {
+        const wait = Math.min(24 * 60 * 60 * 1000, Math.max(30000, Number(data.retryAfterMs) || 60000));
+        const minutes = Math.max(1, Math.ceil(wait / 60000));
+        pending.textContent = (data.reason || data.error || "كل المزوّدات مشغولة أو وصلت إلى حد الاستخدام.") + " المهمة محفوظة، إعادة المحاولة خلال " + minutes + " دقيقة. لا تغلق التطبيق إذا أردت استمرار المحاولة الآن.";
+        await sleep(wait);
+        continue;
+      }
+      if (!response.ok) throw new Error(data.error || "تعذّر تنفيذ الطلب");
+      if (data.status !== "ok" || !data.answer) throw new Error("لم يصل أي جواب صالح من المزوّدات");
+      localStorage.removeItem(PENDING_TASK_KEY);
+      pending.remove();
+      addChatMessage("assistant", data.answer, data.providers);
+      if (data.used > 1) notify("تم دمج " + data.used + " إجابات مستقلة");
+      speakAnswer(data.answer);
+      break;
+    }
   } catch (error) {
     pending.remove();
-    addChatMessage("assistant", "تعذّر الاتصال بالمساعد: " + error.message + "\nتحقق من تشغيل الخادم المحلي ورمز الوصول وإعدادات المزوّدات.");
-    if (String(error.message).includes("401")) {
-      localAiToken = "";
-      sessionStorage.removeItem("redro-forge-local-token");
-      $("aiSettingsDialog").showModal();
-    }
+    addChatMessage("assistant", "تعذّر إكمال المهمة: " + error.message + "\nتم الاحتفاظ بنص المهمة محلياً لتتمكن من إعادة إرسالها.");
+    if (String(error.message).includes("401") || String(error.message).includes("403")) $("aiSettingsDialog").showModal();
   } finally {
     sendingPrompt = false;
     $("sendPrompt").disabled = false;
     $("sendPrompt").textContent = "↑";
   }
+}
+function resumePendingPrompt() {
+  if (sendingPrompt || !localAiToken || !localAiLicense) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(PENDING_TASK_KEY) || "null");
+    if (saved && typeof saved.prompt === "string" && saved.prompt.trim()) {
+      setTimeout(() => submitPrompt(saved.prompt, true), 1200);
+    }
+  } catch {}
 }
 
 async function activateLocalLicense(token, license) {
@@ -371,6 +399,69 @@ async function testLocalAi() {
 }
 
 
+const VOICE_OUTPUT_KEY = "redro-forge-voice-output-v1";
+let voiceOutputEnabled = localStorage.getItem(VOICE_OUTPUT_KEY) === "true";
+let speechRecognition = null;
+let voiceInputActive = false;
+function updateVoiceButtons() {
+  $("voiceOutput").classList.toggle("voice-active", voiceOutputEnabled);
+  $("voiceOutput").setAttribute("aria-pressed", String(voiceOutputEnabled));
+  $("voiceOutput").textContent = voiceOutputEnabled ? "🔊" : "🔈";
+  $("voiceInput").classList.toggle("voice-active", voiceInputActive);
+  $("voiceInput").setAttribute("aria-pressed", String(voiceInputActive));
+  $("voiceInput").textContent = voiceInputActive ? "🎙️…" : "🎙️";
+}
+function speakAnswer(text) {
+  if (!voiceOutputEnabled || !("speechSynthesis" in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(String(text).slice(0, 12000));
+  const voices = window.speechSynthesis.getVoices();
+  utterance.voice = voices.find((voice) => /^ar-SY/i.test(voice.lang)) ||
+    voices.find((voice) => /^ar(-|_)/i.test(voice.lang));
+  utterance.lang = utterance.voice?.lang || "ar-SY";
+  utterance.rate = 0.94;
+  utterance.pitch = 1;
+  window.speechSynthesis.speak(utterance);
+}
+function stopVoice() {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+function toggleVoiceOutput() {
+  voiceOutputEnabled = !voiceOutputEnabled;
+  localStorage.setItem(VOICE_OUTPUT_KEY, String(voiceOutputEnabled));
+  if (!voiceOutputEnabled) stopVoice();
+  updateVoiceButtons();
+  notify(voiceOutputEnabled ? "تم تشغيل قراءة الإجابات صوتياً" : "تم إيقاف الإجابة الصوتية");
+}
+function toggleVoiceInput() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) {
+    notify("الإملاء الصوتي غير مدعوم في هذا المتصفح. جرّب Chrome.");
+    return;
+  }
+  if (voiceInputActive && speechRecognition) {
+    speechRecognition.stop();
+    return;
+  }
+  speechRecognition = new Recognition();
+  speechRecognition.lang = "ar-SY";
+  speechRecognition.continuous = false;
+  speechRecognition.interimResults = true;
+  speechRecognition.onstart = () => { voiceInputActive = true; updateVoiceButtons(); };
+  speechRecognition.onresult = (event) => {
+    let finalText = "";
+    let interimText = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const phrase = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalText += phrase;
+      else interimText += phrase;
+    }
+    $("promptInput").value = ($("promptInput").value.replace(/\s+$/, "") + " " + (finalText || interimText)).trim();
+  };
+  speechRecognition.onerror = (event) => notify(event.error === "not-allowed" ? "اسمح باستخدام الميكروفون للإملاء الصوتي." : "تعذّر تشغيل الإملاء الصوتي.");
+  speechRecognition.onend = () => { voiceInputActive = false; updateVoiceButtons(); $("promptInput").focus(); };
+  try { speechRecognition.start(); } catch { notify("تعذّر بدء الميكروفون."); }
+}
 const textExtensions = ["txt", "md", "markdown", "json", "csv", "tsv", "html", "htm"];
 const imageExtensions = ["png", "jpg", "jpeg", "webp", "bmp", "gif", "avif"];
 let selectedConvertFile = null;
@@ -591,7 +682,11 @@ $("backProjects").addEventListener("click", () => showView("projects"));
 $("openSidebar").addEventListener("click", openSidebar);
 $("closeSidebar").addEventListener("click", closeSidebar);
 $("scrim").addEventListener("click", closeSidebar);
-$("sendPrompt").addEventListener("click", submitPrompt);
+$("sendPrompt").addEventListener("click", () => submitPrompt());
+$("voiceInput").addEventListener("click", toggleVoiceInput);
+$("voiceOutput").addEventListener("click", toggleVoiceOutput);
+$("voiceStop").addEventListener("click", stopVoice);
+updateVoiceButtons();
 $("promptInput").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -619,6 +714,7 @@ $("activateLicense").addEventListener("click", async () => {
     const result = await activateLocalLicense($("gateToken").value.trim(), $("gateLicense").value.trim());
     $("gateStatus").textContent = "الترخيص مفعل باسم " + result.license.licensee;
     notify("تم تفعيل البرنامج");
+    resumePendingPrompt();
   } catch (error) {
     $("gateStatus").textContent = error.message;
   } finally {
@@ -626,7 +722,7 @@ $("activateLicense").addEventListener("click", async () => {
   }
 });
 if (localAiToken && localAiLicense) {
-  activateLocalLicense(localAiToken, localAiLicense).catch(() => $("licenseGate").classList.remove("hidden"));
+  activateLocalLicense(localAiToken, localAiLicense).then(() => resumePendingPrompt()).catch(() => $("licenseGate").classList.remove("hidden"));
 } else {
   $("licenseGate").classList.remove("hidden");
 }
