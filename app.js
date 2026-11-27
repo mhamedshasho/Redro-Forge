@@ -489,8 +489,18 @@ async function convertTextFile(file, target) {
       if (rows.length) output = output.split("\n").map((line, i) => i === 0 ? line + "\n" + "| " + rows[0].map(() => "---").join(" | ") + " |" : line).join("\n");
     }
   } else if (target === "html") {
-    const safeText = sourceExt === "html" || sourceExt === "htm" ? new DOMParser().parseFromString(raw, "text/html").body.textContent || "" : sourceExt === "md" || sourceExt === "markdown" ? stripMarkdown(raw) : raw;
-    output = "<!doctype html><html lang=\"ar\"><meta charset=\"utf-8\"><title>" + file.name.replace(/[&<>"]/g, "") + "</title><body><pre>" + safeText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</pre></body></html>";
+    if (sourceExt === "html" || sourceExt === "htm") output = raw;
+    else {
+      const escaped = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const body = sourceExt === "md" || sourceExt === "markdown"
+        ? escaped.split(/\n{2,}/).map((part) => {
+            const heading = part.match(/^(#{1,6})\s+(.+)$/);
+            if (heading) return "<h" + heading[1].length + ">" + heading[2] + "</h" + heading[1].length + ">";
+            return "<p>" + part.replace(/\n/g, "<br>") + "</p>";
+          }).join("\n")
+        : "<pre>" + escaped + "</pre>";
+      output = "<!doctype html><html lang=\"ar\"><meta charset=\"utf-8\"><title>" + file.name.replace(/[&<>"]/g, "") + "</title><body>" + body + "</body></html>";
+    }
   }
   return new Blob([output], { type: target === "html" ? "text/html;charset=utf-8" : target === "json" ? "application/json;charset=utf-8" : "text/plain;charset=utf-8" });
 }
