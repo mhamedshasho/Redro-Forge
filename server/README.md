@@ -7,7 +7,7 @@ This is a personal local backend. It is not a hosted service and does not use Cl
 - Node.js 20.6 or newer
 - At least one configured provider: Gemini API, Groq API, OpenRouter API, Cerebras API, or Ollama running locally.
 
-Free plans, model names, availability, and quotas are controlled by each provider and can change. Check each provider's current terms before use. This bridge does not bypass quotas or paid limits.
+The hosted adapters are pinned in code to the free-tier model routes: Gemini 2.5 Flash free tier, Groq developer free tier model, OpenRouter free router, and Cerebras developer free tier model. Ollama runs locally. No paid model selector or paid provider is included. Free quotas, account eligibility, and model availability can change. There is no way for a client application to guarantee that a third-party account will never charge if the account has billing enabled; use provider accounts without paid billing and monitor their usage pages. The bridge never attempts to bypass quotas.
 
 ## Setup
 
