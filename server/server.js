@@ -12,10 +12,10 @@ const maxRequests = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER_MINUTE |
 const requestLog = new Map();
 
 const providers = [
-  { id: "gemini", label: "Google Gemini", kind: "gemini", key: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || "gemini-2.5-flash" },
-  { id: "groq", label: "Groq", kind: "openai", key: env.GROQ_API_KEY, model: env.GROQ_MODEL || "llama-3.3-70b-versatile", url: "https://api.groq.com/openai/v1/chat/completions" },
-  { id: "openrouter", label: "OpenRouter", kind: "openai", key: env.OPENROUTER_API_KEY, model: env.OPENROUTER_MODEL || "openrouter/free", url: "https://openrouter.ai/api/v1/chat/completions" },
-  { id: "cerebras", label: "Cerebras", kind: "openai", key: env.CEREBRAS_API_KEY, model: env.CEREBRAS_MODEL || "llama-3.3-70b", url: "https://api.cerebras.ai/v1/chat/completions" },
+  { id: "gemini", label: "Google Gemini", kind: "gemini", key: env.GEMINI_API_KEY, model: "gemini-2.5-flash" },
+  { id: "groq", label: "Groq", kind: "openai", key: env.GROQ_API_KEY, model: "llama-3.3-70b-versatile", url: "https://api.groq.com/openai/v1/chat/completions" },
+  { id: "openrouter", label: "OpenRouter", kind: "openai", key: env.OPENROUTER_API_KEY, model: "openrouter/free", url: "https://openrouter.ai/api/v1/chat/completions" },
+  { id: "cerebras", label: "Cerebras", kind: "openai", key: env.CEREBRAS_API_KEY, model: "llama-3.3-70b", url: "https://api.cerebras.ai/v1/chat/completions" },
   { id: "ollama", label: "Ollama local", kind: "ollama", enabled: env.OLLAMA_ENABLED === "true", model: env.OLLAMA_MODEL || "qwen2.5-coder:7b", url: (env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/$/, "") + "/api/chat" }
 ];
 
@@ -159,7 +159,7 @@ const server = http.createServer(async (req, res) => {
   }
   const url = new URL(req.url, "http://" + host + ":" + port);
   if (req.method === "GET" && url.pathname === "/api/health") {
-    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token) });
+    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token) });
   }
   if (url.pathname !== "/api/chat" || req.method !== "POST") return send(res, 404, { error: "Not found" });
   if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
