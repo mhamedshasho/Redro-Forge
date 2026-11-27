@@ -450,7 +450,6 @@ function toggleVoiceInput() {
   speechRecognition.lang = "ar-SY";
   speechRecognition.continuous = false;
   speechRecognition.interimResults = true;
-  speechRecognition.onstart = () => { voiceInputActive = true; updateVoiceButtons(); };
   let voiceBaseText = "";
   speechRecognition.onstart = () => { voiceBaseText = $("promptInput").value.trim(); voiceInputActive = true; updateVoiceButtons(); };
   speechRecognition.onresult = (event) => {
