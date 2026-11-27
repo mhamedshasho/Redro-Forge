@@ -26,7 +26,9 @@ To issue a separate license for your uncle:
 npm run license:issue -- --licensee="Uncle" --days=never --features=pdf
 ```
 
-The resulting `license-*.txt` file is the license to share. Use `--features=forge,pdf` if that person should also use the personal AI builder. The signing private key stays in `license-private.pem`; never share it or commit it. The app requires the local access token from `.env` and the signed license token from the license file.
+The resulting `license-*.txt` file is the license to share. Use `--features=forge,pdf` if that person should also use the personal AI builder. The signing private key stays in `license-private.pem`; never share it or commit it.
+
+The licensee installs the project, runs `npm install`, then runs `npm run setup:licensee -- --public-key=ISSUER_PUBLIC_KEY` using the `FORGE_LICENSE_PUBLIC_KEY` value from the owner’s `.env`. This configures the same verification key without giving away the private signing key. The licensee then starts the local server and enters their own local access token plus the license file they received.
 
 Start the local engine with:
 
