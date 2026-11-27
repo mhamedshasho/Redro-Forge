@@ -22,10 +22,11 @@
       <div class="side-label">مساحة العمل</div>
       <button class="nav-item active" data-view="workspace"><span>⌘</span> المحادثة</button>
       <button class="nav-item" data-view="projects"><span>▦</span> مشاريعي <em id="projectCount">0</em></button>
+      <button class="nav-item" data-view="converter"><span>⇄</span> تحويل الملفات</button>
       <div class="side-label project-label">المشاريع الأخيرة</div>
       <div class="project-list" id="projectList"><div class="empty-side">لا توجد مشاريع بعد</div></div>
       <div class="sidebar-bottom">
-        <div class="status-card"><span class="status-dot"></span><div><strong>وضع محلي</strong><small>الذكاء الاصطناعي غير موصول</small></div></div>
+        <div class="status-card"><span class="status-dot"></span><div><strong>محلي + AI</strong><small>مساعدك الشخصي</small></div></div>
         <div class="user-chip"><div class="avatar">R</div><div><strong>Redro Workspace</strong><small>مساحة شخصية</small></div><span class="more">•••</span></div>
       </div>
     </aside>
@@ -55,11 +56,35 @@
           <article class="feature-card"><div class="feature-icon">⚙</div><strong>اختيار التقنية</strong><p>اختيار الأدوات المناسبة حسب نوع المشروع والجهاز.</p></article>
           <article class="feature-card"><div class="feature-icon">⟳</div><strong>اختبار وإصلاح</strong><p>خطة لاختبار التطبيق ومعالجة الأخطاء بشكل متكرر.</p></article>
         </div>
-        <div class="notice"><span>ⓘ</span><p><strong>نسخة تأسيسية:</strong> هذه الواجهة تعمل محلياً. لم يتم ربط مزوّد ذكاء اصطناعي أو خدمة بناء سحابية بعد، لذلك لن ندّعي تنفيذ أو اختبار كود غير موجود.</p></div>
+        <div class="notice"><span>ⓘ</span><p><strong>مساحة شخصية:</strong> واجهة المحادثة تتصل بمحرك ذكاء محلي عند تشغيله وإعداده. البناء والاختبارات الآلية للمشاريع ما زالت قيد التطوير.</p></div>
       </section>
       <section class="view" id="projectsView">
         <div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h2>مشاريعي</h2><p>المشاريع المحفوظة على هذا المتصفح.</p></div><div class="page-actions"><button class="secondary-btn" id="exportAll">تصدير نسخة</button><button class="secondary-btn" id="importAll">استيراد</button><input id="importFile" type="file" accept="application/json,.json" hidden><button class="primary-btn" id="newProjectAlt">＋ مشروع جديد</button></div></div>
         <div class="projects-grid" id="projectsGrid"><div class="projects-empty"><span>▦</span><strong>مساحة العمل فارغة</strong><p>أنشئ أول مشروع وابدأ بتنظيم فكرتك.</p><button class="primary-btn" id="emptyCreate">إنشاء مشروع</button></div></div>
+      </section>
+      <section class="view" id="converterView">
+        <div class="page-heading"><div><div class="eyebrow">LOCAL FILE TOOLS</div><h2>تحويل الملفات</h2><p>تحويل محلي على جهازك دون رفع ملفاتك إلى مواقع خارجية.</p></div></div>
+        <section class="converter-panel">
+          <div class="converter-drop" id="converterDrop">
+            <div class="converter-icon">⇄</div>
+            <strong>اختر ملفاً للتحويل</strong>
+            <p>اسحب الملف هنا أو اختره من جهازك</p>
+            <input id="convertFile" type="file" accept=".txt,.md,.markdown,.json,.csv,.tsv,.html,.htm,.png,.jpg,.jpeg,.webp,.bmp,.gif,.avif,image/*,text/*,application/json">
+            <label class="primary-btn" for="convertFile">اختيار ملف</label>
+            <div class="converter-file" id="converterFileName">لم يتم اختيار ملف</div>
+          </div>
+          <div class="converter-options">
+            <div><label for="convertFormat">صيغة الإخراج</label><select id="convertFormat" disabled><option value="">اختر الملف أولاً</option></select></div>
+            <div><label for="convertQuality">جودة الصور</label><select id="convertQuality"><option value="0.92">عالية</option><option value="0.78">متوسطة</option><option value="0.6">منخفضة</option></select></div>
+          </div>
+          <button class="primary-btn converter-action" id="runConversion" disabled>تحويل وتنزيل الملف</button>
+          <div class="converter-status" id="converterStatus">يدعم حالياً تحويل الصور بين PNG وJPG وWebP، وتحويل TXT وMD وJSON وCSV وTSV وHTML.</div>
+        </section>
+        <section class="converter-support">
+          <h3>الصيغ المدعومة حالياً</h3>
+          <div class="format-chips"><span>PNG</span><span>JPG</span><span>WebP</span><span>TXT</span><span>MD</span><span>JSON</span><span>CSV</span><span>TSV</span><span>HTML</span></div>
+          <p>المعالجة تتم داخل المتصفح. لا يتم إرسال ملفاتك إلى أي API. ملفات PDF وDOCX وXLSX وPPTX تحتاج محركات تحويل إضافية، ولم نعلن دعمها قبل تنفيذها.</p>
+        </section>
       </section>
       <section class="view" id="projectView">
         <div class="project-detail-head"><button class="back-btn" id="backProjects">← كل المشاريع</button><span class="project-tag">PROJECT WORKSPACE</span></div>
