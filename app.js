@@ -232,11 +232,131 @@ function openSidebar() {
   $("scrim").classList.add("show");
 }
 
-function submitPrompt() {
+const LOCAL_AI_URL = "http://127.0.0.1:8787";
+let localAiToken = sessionStorage.getItem("redro-forge-local-token") || "";
+let sendingPrompt = false;
+
+function setAiStatus(online, label) {
+  const pill = $("aiStatusPill");
+  pill.innerHTML = "";
+  const dot = document.createElement("i");
+  pill.append(dot, document.createTextNode(" " + label));
+  pill.classList.toggle("online", online);
+}
+
+function addChatMessage(role, text, providers) {
+  const output = $("chatOutput");
+  const article = document.createElement("article");
+  article.className = "chat-message " + role;
+  const heading = document.createElement("div");
+  heading.className = "chat-message-heading";
+  heading.textContent = role === "user" ? "أنت" : "REDRO PERSONAL AI";
+  const body = document.createElement("div");
+  body.className = "chat-message-body";
+  body.textContent = text;
+  article.append(heading, body);
+  if (Array.isArray(providers) && providers.length) {
+    const meta = document.createElement("div");
+    meta.className = "provider-results";
+    providers.forEach((provider) => {
+      const tag = document.createElement("span");
+      tag.className = provider.ok ? "provider-ok" : "provider-failed";
+      tag.textContent = provider.label + (provider.ok ? " · OK" : " · " + (provider.error || "Unavailable"));
+      meta.append(tag);
+    });
+    article.append(meta);
+  }
+  output.append(article);
+  article.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function checkLocalAi() {
+  try {
+    const response = await fetch(LOCAL_AI_URL + "/api/health", { cache: "no-store" });
+    if (!response.ok) throw new Error("offline");
+    const data = await response.json();
+    const names = (data.providers || []).map((provider) => provider.label).join(", ");
+    setAiStatus(true, "LOCAL AI READY");
+    $("providerStatus").textContent = names ? "المزوّدات المفعّلة: " + names : "الخادم يعمل، لكن لم تتم إضافة أي مزوّد بعد.";
+    return data;
+  } catch {
+    setAiStatus(false, "AI OFFLINE");
+    $("providerStatus").textContent = "الخادم المحلي غير متصل. شغّل REDRO FORGE Local AI على جهازك.";
+    return null;
+  }
+}
+
+async function submitPrompt() {
   const value = $("promptInput").value.trim();
-  if (!value) return;
-  notify("لم يتم ربط الذكاء الاصطناعي بعد. لم يُرسل نصك إلى أي خدمة.");
+  if (!value || sendingPrompt) return;
+  if (!localAiToken) {
+    $("aiSettingsDialog").showModal();
+    notify("أدخل رمز الاتصال المحلي أولاً");
+    return;
+  }
+  sendingPrompt = true;
+  $("sendPrompt").disabled = true;
+  $("sendPrompt").textContent = "…";
   $("promptInput").value = "";
+  addChatMessage("user", value);
+  const pending = document.createElement("article");
+  pending.className = "chat-message assistant pending";
+  pending.textContent = "يعمل المساعد على مقارنة إجابات المزوّدات...";
+  $("chatOutput").append(pending);
+  try {
+    const response = await fetch(LOCAL_AI_URL + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + localAiToken },
+      body: JSON.stringify({ prompt: value })
+    });
+    const data = await response.json().catch(() => ({}));
+    pending.remove();
+    if (!response.ok) throw new Error(data.error || "تعذّر تنفيذ الطلب");
+    if (data.status !== "ok" || !data.answer) throw new Error("لم ينجح أي مزوّد في معالجة الطلب");
+    addChatMessage("assistant", data.answer, data.providers);
+    if (data.used > 1) notify("تم دمج " + data.used + " إجابات مستقلة");
+  } catch (error) {
+    pending.remove();
+    addChatMessage("assistant", "تعذّر الاتصال بالمساعد: " + error.message + "\nتحقق من تشغيل الخادم المحلي ورمز الوصول وإعدادات المزوّدات.");
+    if (String(error.message).includes("401")) {
+      localAiToken = "";
+      sessionStorage.removeItem("redro-forge-local-token");
+      $("aiSettingsDialog").showModal();
+    }
+  } finally {
+    sendingPrompt = false;
+    $("sendPrompt").disabled = false;
+    $("sendPrompt").textContent = "↑";
+  }
+}
+
+async function testLocalAi() {
+  localAiToken = $("localAiToken").value.trim();
+  if (!localAiToken) {
+    notify("أدخل رمز الوصول المحلي");
+    return;
+  }
+  try {
+    const response = await fetch(LOCAL_AI_URL + "/api/health", {
+      headers: { Authorization: "Bearer " + localAiToken },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error("تعذّر الوصول إلى الخادم");
+    const data = await response.json();
+    if (!data.authorized) throw new Error("رمز الوصول غير صحيح");
+    sessionStorage.setItem("redro-forge-local-token", localAiToken);
+    $("providerStatus").textContent = data.providers?.length
+      ? "متصل. المزوّدات: " + data.providers.map((provider) => provider.label).join(", ")
+      : "الخادم متصل، لكن لا توجد مزوّدات مفعّلة.";
+    setAiStatus(true, "LOCAL AI READY");
+    $("aiSettingsDialog").close();
+    notify("تم الاتصال بالمساعد المحلي");
+  } catch (error) {
+    localAiToken = "";
+    sessionStorage.removeItem("redro-forge-local-token");
+    $("providerStatus").textContent = error.message;
+    setAiStatus(false, "AI OFFLINE");
+  }
 }
 
 $("newProject").addEventListener("click", openProjectDialog);
@@ -260,6 +380,16 @@ $("promptInput").addEventListener("keydown", (event) => {
   }
 });
 $("languageToggle").addEventListener("click", () => notify("واجهة اللغة الإنجليزية قيد الإعداد"));
+$("localAiSettings").addEventListener("click", async () => {
+  $("localAiToken").value = localAiToken;
+  $("aiSettingsDialog").showModal();
+  await checkLocalAi();
+});
+$("testLocalAi").addEventListener("click", (event) => {
+  event.preventDefault();
+  testLocalAi();
+});
+checkLocalAi();
 document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => showView(item.dataset.view)));
 document.querySelectorAll("[data-prompt]").forEach((button) => button.addEventListener("click", () => {
   $("promptInput").value = button.dataset.prompt;
