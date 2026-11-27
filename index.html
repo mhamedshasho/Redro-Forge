@@ -70,7 +70,7 @@
             <div class="converter-icon">⇄</div>
             <strong>اختر ملفاً للتحويل</strong>
             <p>اسحب الملف هنا أو اختره من جهازك</p>
-            <input id="convertFile" type="file" accept=".txt,.md,.markdown,.json,.csv,.tsv,.html,.htm,.png,.jpg,.jpeg,.webp,.bmp,.gif,.avif,image/*,text/*,application/json">
+            <input id="convertFile" type="file" accept=".pdf,application/pdf,.txt,.md,.markdown,.json,.csv,.tsv,.html,.htm,.png,.jpg,.jpeg,.webp,.bmp,.gif,.avif,image/*,text/*,application/json">
             <label class="primary-btn" for="convertFile">اختيار ملف</label>
             <div class="converter-file" id="converterFileName">لم يتم اختيار ملف</div>
           </div>
@@ -83,8 +83,8 @@
         </section>
         <section class="converter-support">
           <h3>الصيغ المدعومة حالياً</h3>
-          <div class="format-chips"><span>PNG</span><span>JPG</span><span>WebP</span><span>TXT</span><span>MD</span><span>JSON</span><span>CSV</span><span>TSV</span><span>HTML</span></div>
-          <p>المعالجة تتم داخل المتصفح. لا يتم إرسال ملفاتك إلى أي API. ملفات PDF وDOCX وXLSX وPPTX تحتاج محركات تحويل إضافية، ولم نعلن دعمها قبل تنفيذها.</p>
+          <div class="format-chips"><span>PNG</span><span>JPG</span><span>WebP</span><span>TXT</span><span>MD</span><span>JSON</span><span>CSV</span><span>TSV</span><span>HTML</span><span>PDF → DOCX</span><span>PDF → TXT</span><span>OCR عربي + English</span></div>
+          <p>المعالجة تتم داخل المتصفح. لا يتم إرسال ملفاتك إلى أي API. تحويل PDF إلى DOCX وTXT متاح عبر المحرك المحلي مع استخراج النص الموجود وOCR للصفحات الممسوحة. ملفات DOCX وXLSX وPPTX كمدخلات تحتاج محركات إضافية.</p>
         </section>
       </section>
       <section class="view" id="projectView">
