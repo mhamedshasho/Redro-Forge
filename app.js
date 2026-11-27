@@ -111,9 +111,9 @@ async function importProjects(file) {
 
 function showView(name) {
   document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
-  const target = name === "projects" ? "projectsView" : name === "project" ? "projectView" : "workspaceView";
+  const target = name === "projects" ? "projectsView" : name === "project" ? "projectView" : name === "converter" ? "converterView" : "workspaceView";
   $(target).classList.add("active");
-  $("crumb").textContent = name === "projects" ? "مشاريعي" : name === "project" ? "تفاصيل المشروع" : "مساحة العمل";
+  $("crumb").textContent = name === "projects" ? "مشاريعي" : name === "project" ? "تفاصيل المشروع" : name === "converter" ? "تحويل الملفات" : "مساحة العمل";
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === (name === "project" ? "projects" : name)));
   closeSidebar();
   if (name === "projects") renderProjects();
@@ -359,6 +359,186 @@ async function testLocalAi() {
   }
 }
 
+
+const textExtensions = ["txt", "md", "markdown", "json", "csv", "tsv", "html", "htm"];
+const imageExtensions = ["png", "jpg", "jpeg", "webp", "bmp", "gif", "avif"];
+let selectedConvertFile = null;
+
+function fileExtension(name) {
+  return String(name).split(".").pop().toLowerCase();
+}
+
+function setConverterStatus(message, error = false) {
+  $("converterStatus").textContent = message;
+  $("converterStatus").classList.toggle("error", error);
+}
+
+function converterTargets(file) {
+  const ext = fileExtension(file.name);
+  if (imageExtensions.includes(ext) || file.type.startsWith("image/")) return ["png", "jpg", "webp"].filter((x) => x !== (ext === "jpeg" ? "jpg" : ext));
+  if (textExtensions.includes(ext)) {
+    if (ext === "json") return ["txt", "csv", "html"];
+    if (ext === "csv" || ext === "tsv") return ["json", "txt", "csv", "tsv", "html"].filter((x) => x !== ext);
+    if (ext === "html" || ext === "htm") return ["txt", "md", "html"].filter((x) => x !== ext);
+    return ["txt", "md", "html", "json", "csv"].filter((x) => x !== ext);
+  }
+  return [];
+}
+
+function acceptConvertFile(file) {
+  selectedConvertFile = file || null;
+  $("convertFormat").innerHTML = "";
+  $("convertFormat").disabled = true;
+  $("runConversion").disabled = true;
+  if (!file) {
+    $("converterFileName").textContent = "لم يتم اختيار ملف";
+    return;
+  }
+  $("converterFileName").textContent = file.name + " · " + (file.size / 1024).toFixed(1) + " KB";
+  if (file.size > 50 * 1024 * 1024) {
+    setConverterStatus("الحد الأقصى لحجم الملف 50 ميغابايت.", true);
+    return;
+  }
+  const targets = converterTargets(file);
+  if (!targets.length) {
+    setConverterStatus("هذه الصيغة غير مدعومة حالياً. اختر صورة أو ملفاً نصياً مدعوماً.", true);
+    return;
+  }
+  targets.forEach((target) => {
+    const option = document.createElement("option");
+    option.value = target;
+    option.textContent = target.toUpperCase();
+    $("convertFormat").append(option);
+  });
+  $("convertFormat").disabled = false;
+  $("runConversion").disabled = false;
+  setConverterStatus("جاهز للتحويل محلياً. لن يتم رفع الملف إلى الإنترنت.");
+}
+
+function parseCsv(input, delimiter) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i], next = input[i + 1];
+    if (quoted) {
+      if (char === '"' && next === '"') { field += '"'; i++; }
+      else if (char === '"') quoted = false;
+      else field += char;
+    } else if (char === '"' && field === "") quoted = true;
+    else if (char === delimiter) { row.push(field); field = ""; }
+    else if (char === "\n") { row.push(field.replace(/\r$/, "")); rows.push(row); row = []; field = ""; }
+    else field += char;
+  }
+  row.push(field.replace(/\r$/, ""));
+  if (row.some((cell) => cell !== "") || !rows.length) rows.push(row);
+  return rows.filter((r) => !(r.length === 1 && r[0] === ""));
+}
+
+function encodeCsv(rows, delimiter) {
+  return rows.map((row) => row.map((value) => {
+    const text = value == null ? "" : String(value);
+    return /["\n\r]/.test(text) || text.includes(delimiter) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }).join(delimiter)).join("\r\n");
+}
+
+function jsonToRows(value) {
+  if (!Array.isArray(value) || !value.length || !value.every((item) => item && typeof item === "object" && !Array.isArray(item))) {
+    throw new Error("تحويل JSON إلى CSV يتطلب مصفوفة من الكائنات.");
+  }
+  const headers = [...new Set(value.flatMap((item) => Object.keys(item)))];
+  return [headers, ...value.map((item) => headers.map((key) => {
+    const cell = item[key];
+    return cell && typeof cell === "object" ? JSON.stringify(cell) : cell ?? "";
+  }))];
+}
+
+function csvToJson(rows) {
+  if (rows.length < 2) throw new Error("يجب أن يحتوي CSV على صف عناوين وصف بيانات واحد على الأقل.");
+  const headers = rows[0].map((x, i) => x.trim() || "column_" + (i + 1));
+  return rows.slice(1).map((row) => Object.fromEntries(headers.map((key, i) => [key, row[i] ?? ""])));
+}
+
+function stripMarkdown(value) {
+  return value.replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)").replace(/[*_~`]/g, "").replace(/^\s*[-*>+]\s+/gm, "").replace(/^\s*\d+\.\s+/gm, "");
+}
+
+async function convertTextFile(file, target) {
+  const sourceExt = fileExtension(file.name);
+  const raw = await file.text();
+  let output = raw;
+  if (target === "json") {
+    if (sourceExt === "csv" || sourceExt === "tsv") output = JSON.stringify(csvToJson(parseCsv(raw, sourceExt === "tsv" ? "\t" : ",")), null, 2);
+    else if (sourceExt === "json") output = JSON.stringify(JSON.parse(raw), null, 2);
+    else output = JSON.stringify({ text: raw }, null, 2);
+  } else if (target === "csv" || target === "tsv") {
+    const delimiter = target === "tsv" ? "\t" : ",";
+    if (sourceExt === "json") output = encodeCsv(jsonToRows(JSON.parse(raw)), delimiter);
+    else if (sourceExt === "csv" || sourceExt === "tsv") output = encodeCsv(parseCsv(raw, sourceExt === "tsv" ? "\t" : ","), delimiter);
+    else output = encodeCsv([["text"], [raw]], delimiter);
+  } else if (target === "txt") {
+    if (sourceExt === "html" || sourceExt === "htm") output = new DOMParser().parseFromString(raw, "text/html").body.textContent || "";
+    else if (sourceExt === "md" || sourceExt === "markdown") output = stripMarkdown(raw);
+    else if (sourceExt === "json") output = JSON.stringify(JSON.parse(raw), null, 2);
+    else if (sourceExt === "csv" || sourceExt === "tsv") output = parseCsv(raw, sourceExt === "tsv" ? "\t" : ",").map((r) => r.join(" | ")).join("\n");
+  } else if (target === "md") {
+    if (sourceExt === "html" || sourceExt === "htm") output = new DOMParser().parseFromString(raw, "text/html").body.textContent || "";
+    else if (sourceExt === "json") output = "```json\n" + JSON.stringify(JSON.parse(raw), null, 2) + "\n```";
+    else if (sourceExt === "csv" || sourceExt === "tsv") {
+      const rows = parseCsv(raw, sourceExt === "tsv" ? "\t" : ",");
+      output = rows.map((row, i) => "| " + row.join(" | ") + " |").join("\n");
+      if (rows.length) output = output.split("\n").map((line, i) => i === 0 ? line + "\n" + "| " + rows[0].map(() => "---").join(" | ") + " |" : line).join("\n");
+    }
+  } else if (target === "html") {
+    const safeText = sourceExt === "html" || sourceExt === "htm" ? new DOMParser().parseFromString(raw, "text/html").body.textContent || "" : sourceExt === "md" || sourceExt === "markdown" ? stripMarkdown(raw) : raw;
+    output = "<!doctype html><html lang=\"ar\"><meta charset=\"utf-8\"><title>" + file.name.replace(/[&<>"]/g, "") + "</title><body><pre>" + safeText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</pre></body></html>";
+  }
+  return new Blob([output], { type: target === "html" ? "text/html;charset=utf-8" : target === "json" ? "application/json;charset=utf-8" : "text/plain;charset=utf-8" });
+}
+
+async function convertImageFile(file, target) {
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext("2d", { alpha: target !== "jpg" });
+  if (target === "jpg") {
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close?.();
+  const mime = target === "jpg" ? "image/jpeg" : "image/" + target;
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, Number($("convertQuality").value)));
+  if (!blob || blob.type !== mime) throw new Error("متصفحك لا يدعم إخراج هذه الصيغة.");
+  return blob;
+}
+
+async function runFileConversion() {
+  const file = selectedConvertFile;
+  const target = $("convertFormat").value;
+  if (!file || !target) return;
+  $("runConversion").disabled = true;
+  setConverterStatus("جارٍ تحويل الملف...");
+  try {
+    const ext = fileExtension(file.name);
+    const blob = imageExtensions.includes(ext) || file.type.startsWith("image/") ? await convertImageFile(file, target) : await convertTextFile(file, target);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = file.name.replace(/\.[^.]+$/, "") + "." + target;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setConverterStatus("اكتمل التحويل. تم تنزيل الملف بصيغة " + target.toUpperCase() + ".");
+    notify("تم تحويل الملف بنجاح");
+  } catch (error) {
+    setConverterStatus(error.message || "تعذّر تحويل الملف.", true);
+  } finally {
+    $("runConversion").disabled = false;
+  }
+}
+
 $("newProject").addEventListener("click", openProjectDialog);
 $("newProjectAlt").addEventListener("click", openProjectDialog);
 $("projectForm").addEventListener("submit", createProject);
@@ -390,6 +570,11 @@ $("testLocalAi").addEventListener("click", (event) => {
   testLocalAi();
 });
 checkLocalAi();
+$("convertFile").addEventListener("change", (event) => acceptConvertFile(event.target.files[0]));
+$("runConversion").addEventListener("click", runFileConversion);
+$("converterDrop").addEventListener("dragover", (event) => { event.preventDefault(); $("converterDrop").classList.add("dragover"); });
+$("converterDrop").addEventListener("dragleave", () => $("converterDrop").classList.remove("dragover"));
+$("converterDrop").addEventListener("drop", (event) => { event.preventDefault(); $("converterDrop").classList.remove("dragover"); acceptConvertFile(event.dataTransfer.files[0]); });
 document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => showView(item.dataset.view)));
 document.querySelectorAll("[data-prompt]").forEach((button) => button.addEventListener("click", () => {
   $("promptInput").value = button.dataset.prompt;
