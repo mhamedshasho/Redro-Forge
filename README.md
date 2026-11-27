@@ -44,7 +44,7 @@ See [Local AI setup](./server/README.md) and [AI orchestration design](./docs/AI
 
 The repository remains public by design. A local Ed25519 license issuer creates signed license files for the owner and invited licensees. The private signing key is generated and retained on the owner’s computer; the public key is configured in the local server. The PWA requires a valid license to unlock, and the local AI/PDF endpoints verify it server-side. This is a practical access-control layer, not a guarantee against source-code copying or deliberate client modification while the repository is public.
 
-Run `npm run bootstrap` in the `server` folder for the local one-command setup. See [license and PDF setup](./server/README.md).
+Run `npm run bootstrap` in the `server` folder for the owner setup. Licensees use `npm run setup:licensee -- --public-key=...` with the owner’s public key. See [license and PDF setup](./server/README.md).
 
 ## Important limitations
 
