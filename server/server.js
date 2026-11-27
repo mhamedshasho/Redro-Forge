@@ -1,6 +1,7 @@
 import http from "node:http";
 import { randomUUID } from "node:crypto";
 import { verifyLicenseToken } from "./license.js";
+import { verifyLicenseToken } from "./license.js";
 
 const env = process.env;
 const host = env.FORGE_HOST || "127.0.0.1";
@@ -160,10 +161,44 @@ const server = http.createServer(async (req, res) => {
   }
   const url = new URL(req.url, "http://" + host + ":" + port);
   if (req.method === "GET" && url.pathname === "/api/health") {
-    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token) });
+    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token), licensingConfigured: Boolean(env.FORGE_LICENSE_PUBLIC_KEY) });
   }
-  if (url.pathname !== "/api/chat" || req.method !== "POST") return send(res, 404, { error: "Not found" });
+  if (req.method === "GET" && url.pathname === "/api/license/verify") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { valid: false, error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    return send(res, checked.valid ? 200 : 403, checked.valid ? { valid: true, license: checked.license } : { valid: false, error: checked.reason });
+  }
+  if (url.pathname !== "/api/chat" && url.pathname !== "/api/pdf/convert") return send(res, 404, { error: "Not found" });
+  if (url.pathname === "/api/pdf/convert" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  if (url.pathname === "/api/chat" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+  if (url.pathname === "/api/pdf/convert") {
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    if (!checked.license.features.includes("pdf")) return send(res, 403, { error: "This license does not include PDF conversion." });
+    if (!allowedRate(req)) return send(res, 429, { error: "Local request limit reached. Try again in one minute." });
+    try {
+      const format = url.searchParams.get("format") || "docx";
+      const ocr = url.searchParams.get("ocr") || "auto";
+      const languages = url.searchParams.get("languages") || "ara+eng";
+      const input = await readBuffer(req);
+      const { convertPdf } = await import("./pdf-converter.js");
+      const converted = await convertPdf(input, format, { ocr, languages });
+      res.writeHead(200, {
+        "Content-Type": converted.contentType,
+        "Content-Length": converted.buffer.length,
+        "Content-Disposition": "attachment; filename=converted." + converted.extension,
+        "Cache-Control": "no-store",
+        "X-Forge-Pages": String(converted.pages.length),
+        "X-Forge-OCR-Pages": String(converted.pages.filter((page) => page.method === "ocr").length)
+      });
+      return res.end(converted.buffer);
+    } catch (error) {
+      return send(res, error.message === "REQUEST_TOO_LARGE" ? 413 : 422, { error: String(error.message || "PDF conversion failed").slice(0, 400) });
+    }
+  }
+  const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+  if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
   if (!allowedRate(req)) return send(res, 429, { error: "Local request limit reached. Try again in one minute." });
   try {
     const body = await readJson(req);
