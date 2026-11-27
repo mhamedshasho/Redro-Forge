@@ -51,8 +51,9 @@ Run `npm run bootstrap` in the `server` folder for the owner setup. Licensees us
 
 ## Important limitations
 
-- The local engine serves the PWA and its API at `http://127.0.0.1:8787` after setup. It must be installed and started on the user’s computer.
-- No cloud build, APK generation, or cross-device sync is implemented yet. The local license system protects the local AI and PDF service endpoints; it is not DRM that can prevent someone from modifying publicly visible client source.
+- The offline planner and downloadable single-file prototype generator run directly in the browser without a computer, API key, account, or local server. Generated prototypes use browser localStorage on the device where they are opened.
+- Full natural-language AI code generation, automated test execution, cloud builds, APK generation, and cross-device sync are not implemented yet.
+- The optional multi-provider AI bridge still runs at `http://127.0.0.1:8787` and requires a separately configured computer. It is not required for the phone-first offline workflow. The local license system protects the local AI and PDF service endpoints; it is not DRM that can prevent someone from modifying publicly visible client source.
 - Project metadata and requirements are stored in this browser only. They are not encrypted and are unsuitable for secrets or sensitive data.
 - Offline licenses cannot be remotely revoked after distribution. To invalidate previously issued licenses, the owner must rotate the signing key and issue new licenses.
 - JSON backups are manual; keep copies somewhere safe.
