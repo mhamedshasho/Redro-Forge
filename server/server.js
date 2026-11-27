@@ -79,7 +79,11 @@ async function fetchJson(url, options) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = typeof data.error === "string" ? data.error : data.error?.message || data.message || "Provider request failed";
-      throw new Error(response.status + ": " + String(message).slice(0, 300));
+      const error = new Error(response.status + ": " + String(message).slice(0, 300));
+      error.status = response.status;
+      const retryAfter = Number(response.headers.get("retry-after"));
+      if (Number.isFinite(retryAfter) && retryAfter > 0) error.retryAfterMs = Math.min(retryAfter * 1000, 86400000);
+      throw error;
     }
     return data;
   } finally {
@@ -128,6 +132,7 @@ async function askProvider(provider, prompt, system) {
 function providerCooldownMs(error) {
   const message = String(error.message || "").toLowerCase();
   if (/daily|per day|quota|resource_exhausted|resource exhausted|insufficient quota|billing limit/.test(message)) return 24 * 60 * 60 * 1000;
+  if (error.retryAfterMs) return error.retryAfterMs;
   if (error.status === 429 || /rate.?limit|too many requests/.test(message)) return 60 * 60 * 1000;
   if (error.status === 401 || error.status === 403) return 12 * 60 * 60 * 1000;
   return 60 * 1000;
