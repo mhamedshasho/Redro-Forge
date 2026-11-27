@@ -57,7 +57,7 @@
           <article class="feature-card"><div class="feature-icon">⚙</div><strong>اختيار التقنية</strong><p>اختيار الأدوات المناسبة حسب نوع المشروع والجهاز.</p></article>
           <article class="feature-card"><div class="feature-icon">⟳</div><strong>اختبار وإصلاح</strong><p>خطة لاختبار التطبيق ومعالجة الأخطاء بشكل متكرر.</p></article>
         </div>
-        <div class="notice"><span>ⓘ</span><p><strong>مساحة شخصية:</strong> واجهة المحادثة تتصل بمحرك ذكاء محلي عند تشغيله وإعداده. البناء والاختبارات الآلية للمشاريع ما زالت قيد التطوير.</p></div>
+        <div class="notice"><span>ⓘ</span><p><strong>يعمل من الهاتف:</strong> يمكنك إنشاء مخطط مشروع وحفظه دون تثبيت أو ربط أي خدمة. توليد الكود بالذكاء الاصطناعي والبناء والاختبارات الآلية مراحل لاحقة، ولا ندّعي أنها تعمل حالياً.</p></div>
       </section>
       <section class="view" id="projectsView">
         <div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h2>مشاريعي</h2><p>المشاريع المحفوظة على هذا المتصفح.</p></div><div class="page-actions"><button class="secondary-btn" id="exportAll">تصدير نسخة</button><button class="secondary-btn" id="importAll">استيراد</button><input id="importFile" type="file" accept="application/json,.json" hidden><button class="primary-btn" id="newProjectAlt">＋ مشروع جديد</button></div></div>
@@ -108,7 +108,7 @@
     <form method="dialog" id="aiSettingsForm">
       <div class="modal-top"><span class="eyebrow">PERSONAL AI CONNECTION</span><button class="icon-btn" value="cancel" aria-label="إغلاق">×</button></div>
       <h3>اتصال الذكاء الشخصي</h3>
-      <p>يتصل التطبيق بخادم REDRO FORGE المحلي على جهازك. لا تضع مفاتيح مزوّدي الذكاء هنا.</p>
+      <p>هذا اتصال اختياري بمحرك محلي متقدم. لا تحتاجه لإنشاء مخططات المشاريع وحفظها من الهاتف. لا تضع مفاتيح مزوّدي الذكاء هنا.</p>
       <label for="localAiToken">رمز الوصول المحلي</label>
       <input id="localAiToken" type="password" autocomplete="off" placeholder="FORGE_ACCESS_TOKEN"><label for="settingsLicense">مفتاح الترخيص</label><textarea id="settingsLicense" rows="3" placeholder="مفتاح REDRO FORGE الموقّع"></textarea>
       <div class="modal-actions"><button class="secondary-btn" value="cancel">إغلاق</button><button class="primary-btn" id="testLocalAi" value="default">اختبار الاتصال</button></div>
