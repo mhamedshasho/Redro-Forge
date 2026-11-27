@@ -48,7 +48,7 @@ Run `npm run bootstrap` in the `server` folder for the owner setup. Licensees us
 
 ## Important limitations
 
-- The local AI bridge and PDF converter source are committed, but the local service must be installed and configured on the user’s computer before these features can work.
+- The local engine serves the PWA and its API at `http://127.0.0.1:8787` after setup. It must be installed and started on the user’s computer.
 - No cloud build, APK generation, or cross-device sync is implemented yet. The local license system protects the local AI and PDF service endpoints; it is not DRM that can prevent someone from modifying publicly visible client source.
 - Project metadata and requirements are stored in this browser only. They are not encrypted and are unsuitable for secrets or sensitive data.
 - Offline licenses cannot be remotely revoked after distribution. To invalidate previously issued licenses, the owner must rotate the signing key and issue new licenses.
