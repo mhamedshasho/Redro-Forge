@@ -15,6 +15,7 @@ const timeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 45000
 const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 5), 1), 8);
 const maxRequests = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER_MINUTE || 8), 1), 60);
 const requestLog = new Map();
+const providerCooldowns = new Map();
 
 const providers = [
   { id: "gemini", label: "Google Gemini", kind: "gemini", key: env.GEMINI_API_KEY, model: "gemini-2.5-flash" },
@@ -124,40 +125,52 @@ async function askProvider(provider, prompt, system) {
   return text;
 }
 
+function providerCooldownMs(error) {
+  const message = String(error.message || "").toLowerCase();
+  if (/daily|per day|quota|resource_exhausted|resource exhausted|insufficient quota|billing limit/.test(message)) return 24 * 60 * 60 * 1000;
+  if (error.status === 429 || /rate.?limit|too many requests/.test(message)) return 60 * 60 * 1000;
+  if (error.status === 401 || error.status === 403) return 12 * 60 * 60 * 1000;
+  return 60 * 1000;
+}
 async function handleChat(body) {
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   if (!prompt || prompt.length > 30000) throw Object.assign(new Error("Prompt must contain 1–30000 characters"), { status: 400 });
-  const active = enabledProviders().slice(0, maxParallel);
-  if (!active.length) throw Object.assign(new Error("No AI providers configured. Add free-tier API keys to server/.env or enable local Ollama."), { status: 503 });
-
+  const configured = enabledProviders();
+  const active = configured.filter((provider) => (providerCooldowns.get(provider.id) || 0) <= Date.now()).slice(0, maxParallel);
+  if (!active.length) {
+    const retryAt = configured.length ? Math.min(...configured.map((provider) => providerCooldowns.get(provider.id) || Date.now() + 60000)) : null;
+    return { status: "waiting", answer: null, providers: configured.map((provider) => ({ provider: provider.id, label: provider.label, model: provider.model, ok: false, error: "Provider cooling down or quota exhausted" })), retryAt, retryAfterMs: retryAt ? Math.max(30000, retryAt - Date.now()) : null, reason: configured.length ? "كل المزوّدات متوقفة مؤقتاً بسبب الحصة أو التهدئة. ستُعاد المحاولة تلقائياً." : "لم يتم إعداد أي مزوّد. أضف مزوّداً أو فعّل Ollama المحلي." };
+  }
+  const system = (typeof body.system === "string" && body.system.trim() ? body.system.trim() + "\n\n" : "") +
+    "Respond conversationally in natural Syrian Arabic (Levantine, preferably Aleppine) when explaining or discussing. Keep technical terms and code accurate. If the user asks for code, provide the complete requested code without unnecessary explanation. Do not claim to have edited files, run tests, or completed actions unless tools actually did so.";
   const results = await Promise.all(active.map(async (provider) => {
     try {
-      const answer = await askProvider(provider, prompt, body.system);
+      const answer = await askProvider(provider, prompt, system);
+      providerCooldowns.delete(provider.id);
       return { provider: provider.id, label: provider.label, model: provider.model, ok: true, answer };
     } catch (error) {
-      return { provider: provider.id, label: provider.label, model: provider.model, ok: false, error: String(error.message || "Provider error").slice(0, 240) };
+      providerCooldowns.set(provider.id, Date.now() + providerCooldownMs(error));
+      return { provider: provider.id, label: provider.label, model: provider.model, ok: false, error: String(error.message || "Provider error").slice(0, 240), retryAt: providerCooldowns.get(provider.id) };
     }
   }));
   const successes = results.filter((item) => item.ok);
-  if (!successes.length) return { requestId: randomUUID(), status: "failed", results, answer: null };
-
+  if (!successes.length) {
+    const retryAt = Math.min(...results.map((item) => item.retryAt || Date.now() + 60000));
+    return { status: "waiting", requestId: randomUUID(), results, providers: results, answer: null, retryAt, retryAfterMs: Math.max(30000, retryAt - Date.now()), reason: "كل المزوّدات المتاحة حالياً غير متاحة أو استنفدت حصتها. ستُعاد المحاولة تلقائياً." };
+  }
   let answer = successes.length === 1 ? successes[0].answer : "";
   let synthesisProvider = null;
   if (successes.length > 1) {
     const preferred = env.FORGE_SYNTHESIS_PROVIDER || successes[0].provider;
-    const synthesizer = providers.find((p) => p.id === preferred && successes.some((x) => x.provider === p.id)) || providers.find((p) => successes.some((x) => x.provider === p.id));
+    const synthesizer = providers.find((provider) => provider.id === preferred && successes.some((item) => item.provider === provider.id)) || providers.find((provider) => successes.some((item) => item.provider === provider.id));
     if (synthesizer) {
       const combined = successes.map((item) => "## " + item.label + " (" + item.model + ")\n" + item.answer).join("\n\n");
       try {
-        answer = await askProvider(synthesizer,
-          "Synthesize these independent AI responses into one high-quality answer. Resolve contradictions, preserve useful details, point out uncertainty, and do not invent facts.\n\nUSER REQUEST:\n" + prompt + "\n\nPROVIDER RESPONSES:\n" + combined,
-          "You are the lead engineering reviewer for REDRO FORGE. Compare model responses critically and produce one accurate, practical result.");
+        answer = await askProvider(synthesizer, "Synthesize these independent AI responses into one high-quality answer. Resolve contradictions, preserve useful details, point out uncertainty, and do not invent facts.\n\nUSER REQUEST:\n" + prompt + "\n\nPROVIDER RESPONSES:\n" + combined, "You are the lead engineering reviewer for REDRO FORGE. Respond in natural Syrian Arabic for explanations. Compare model responses critically and produce one accurate, practical result.");
         synthesisProvider = synthesizer.id;
       } catch {
         answer = successes.map((item) => "### " + item.label + "\n" + item.answer).join("\n\n");
       }
-    } else {
-      answer = successes.map((item) => "### " + item.label + "\n" + item.answer).join("\n\n");
     }
   }
   return { requestId: randomUUID(), status: "ok", answer, synthesisProvider, providers: results.map(({ provider, label, model, ok, error }) => ({ provider, label, model, ok, error })), used: successes.length };
@@ -250,7 +263,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const body = await readJson(req);
     const result = await handleChat(body);
-    return send(res, result.status === "failed" ? 502 : 200, result);
+    return send(res, result.status === "waiting" ? 503 : result.status === "failed" ? 502 : 200, result);
   } catch (error) {
     return send(res, error.status || (error.message === "REQUEST_TOO_LARGE" ? 413 : 400), { error: String(error.message || "Request failed").slice(0, 400) });
   }
