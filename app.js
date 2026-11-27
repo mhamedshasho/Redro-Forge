@@ -207,6 +207,57 @@ function saveRequirements() {
   }
 }
 
+function generateOfflinePrototype() {
+  const project = projects.find((item) => item.id === activeProjectId);
+  if (!project) return;
+  const safeTitle = project.name.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const appName = JSON.stringify(project.name).replace(/</g, "\\u003c");
+  const documentText = `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111114">
+<title>${safeTitle}</title>
+<style>
+:root{color-scheme:dark;--bg:#101012;--panel:#1b1b1f;--line:#34343b;--text:#f4f3f5;--muted:#aaa7b0;--red:#ed303b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif;min-height:100vh}.wrap{width:min(760px,100%);margin:auto;padding:28px 16px 60px}header{padding:18px 0 24px;border-bottom:1px solid var(--line);margin-bottom:22px}header small{color:#f06b73;font-size:11px;letter-spacing:1px}h1{font-size:clamp(25px,6vw,36px);margin:10px 0 6px}header p,.muted{color:var(--muted);font-size:13px;line-height:1.8}.panel,.entry{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;margin-bottom:12px}label{display:block;color:#d4d1d8;font-size:12px;margin:10px 0 7px}input,textarea,select{width:100%;border:1px solid var(--line);background:#111114;color:var(--text);border-radius:9px;padding:12px;font:inherit;outline:0}textarea{min-height:76px;resize:vertical}button{border:0;border-radius:9px;padding:11px 15px;background:var(--red);color:white;font:600 13px system-ui;cursor:pointer}.secondary{background:#29292f;border:1px solid var(--line)}.danger{background:#3a2024;color:#ff9ba1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.toolbar{display:flex;gap:9px;align-items:center;margin:18px 0}.toolbar input{flex:1}.entry h3{margin:0 0 7px;font-size:16px}.entry p{color:var(--muted);font-size:13px;white-space:pre-wrap;line-height:1.7}.entry-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px}.empty{text-align:center;padding:30px;color:var(--muted);border:1px dashed var(--line);border-radius:12px}.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#302126;color:#ff9aa1;font-size:11px}@media(max-width:480px){.wrap{padding:18px 12px 40px}.panel,.entry{padding:13px}.actions button{flex:1}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header><small>REDRO OFFLINE PROTOTYPE</small><h1>${safeTitle}</h1><p>نموذج أولي مستقل يعمل دون إنترنت. تُحفظ البيانات على هذا الجهاز فقط.</p></header>
+<section class="panel"><h2>إضافة سجل جديد</h2><form id="entryForm"><label for="entryTitle">العنوان</label><input id="entryTitle" maxlength="100" required placeholder="اكتب العنوان"><label for="entryNotes">التفاصيل</label><textarea id="entryNotes" maxlength="3000" placeholder="تفاصيل إضافية (اختياري)"></textarea><div class="actions"><button type="submit">إضافة</button><button type="button" class="secondary" id="exportData">تصدير نسخة احتياطية</button></div></form></section>
+<div class="toolbar"><input id="search" placeholder="بحث في السجلات..."><span class="muted" id="count">0</span></div>
+<section id="entries"><div class="empty">لا توجد سجلات بعد. أضف أول سجل من النموذج أعلاه.</div></section>
+</main>
+<script>
+const APP_NAME = ${appName};
+const STORE_KEY = "redro-prototype-v1-" + encodeURIComponent(APP_NAME);
+const $ = (id) => document.getElementById(id);
+let records = [];
+try { const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); records = Array.isArray(saved) ? saved.filter((x) => x && typeof x.id === "string" && typeof x.title === "string") : []; } catch {}
+function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(records)); return true; } catch { alert("مساحة التخزين ممتلئة؛ صدّر نسخة احتياطية."); return false; } }
+function element(tag, cls, value){ const node=document.createElement(tag); if(cls) node.className=cls; if(value!==undefined) node.textContent=value; return node; }
+function render(){ const root=$("entries"); root.replaceChildren(); const query=$("search").value.trim().toLowerCase(); const shown=records.filter((x)=> (x.title+" "+x.notes).toLowerCase().includes(query)); $("count").textContent=shown.length+" / "+records.length; if(!shown.length){root.append(element("div","empty",records.length?"لا توجد نتائج مطابقة.":"لا توجد سجلات بعد."));return;} shown.forEach((record)=>{const card=element("article","entry");card.append(element("h3","",record.title));if(record.notes)card.append(element("p","",record.notes));const foot=element("div","entry-foot");foot.append(element("span","status",record.status||"جديد"),element("span","",new Date(record.createdAt).toLocaleDateString("ar")));const actions=element("div","actions");const toggle=element("button","secondary",record.status==="مكتمل"?"إعادة فتح":"تحديد كمكتمل");toggle.type="button";toggle.addEventListener("click",()=>{const item=records.find((x)=>x.id===record.id);if(!item)return;item.status=item.status==="مكتمل"?"جديد":"مكتمل";if(persist())render();});const remove=element("button","danger","حذف");remove.type="button";remove.addEventListener("click",()=>{if(!confirm("هل تريد حذف هذا السجل؟"))return;records=records.filter((x)=>x.id!==record.id);if(persist())render();});actions.append(toggle,remove);card.append(foot,actions);root.append(card);});}
+$("entryForm").addEventListener("submit",(event)=>{event.preventDefault();const title=$("entryTitle").value.trim();if(!title)return;records.unshift({id:globalThis.crypto?.randomUUID?.()||String(Date.now())+"-"+Math.random(),title,notes:$("entryNotes").value.trim(),status:"جديد",createdAt:new Date().toISOString()});if(persist()){event.target.reset();render();}});
+$("search").addEventListener("input",render);
+$("exportData").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({app:APP_NAME,records},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="redro-prototype-backup.json";link.click();URL.revokeObjectURL(url);});
+render();
+</script>
+</body>
+</html>`;
+  const blob = new Blob([documentText], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = (project.name.replace(/[^a-z0-9-_]/gi, "-").slice(0, 40) || "redro-project") + "-prototype.html";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  notify("تم إنشاء النموذج الأولي وتنزيله");
+}
+
 function deleteProject() {
   const project = projects.find((item) => item.id === activeProjectId);
   if (!project || !confirm("هل تريد حذف مشروع " + project.name + " من هذا المتصفح؟ لا يمكن التراجع عن هذا الإجراء.")) return;
@@ -755,6 +806,7 @@ $("newProjectAlt").addEventListener("click", openProjectDialog);
 $("projectForm").addEventListener("submit", createProject);
 $("deleteProject").addEventListener("click", deleteProject);
 $("saveRequirements").addEventListener("click", saveRequirements);
+$("generatePrototype").addEventListener("click", generateOfflinePrototype);
 $("exportProject").addEventListener("click", exportCurrentProject);
 $("exportAll").addEventListener("click", exportAllProjects);
 $("importAll").addEventListener("click", () => $("importFile").click());
