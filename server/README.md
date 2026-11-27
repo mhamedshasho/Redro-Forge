@@ -40,11 +40,14 @@ The server binds to `127.0.0.1` by default and accepts only configured browser o
 
 ## Multi-provider workflow
 
-- All configured providers are queried in parallel, up to FORGE_MAX_PARALLEL.
+- All configured providers outside their cooldown are queried in parallel, up to FORGE_MAX_PARALLEL.
+- Providers that report daily quota exhaustion are paused for 24 hours; rate-limit responses use a cooldown, and other transient failures use a short cooldown. Other providers continue independently.
+- If every provider is paused, the server returns a waiting state and the PWA keeps the task in local storage, then retries automatically. A saved task is resumed when the PWA is opened again and the local engine is available.
+- A local Ollama provider can continue work without cloud API quotas when installed, enabled, and supplied with a suitable model.
 - Successful independent answers are passed to one configured synthesis provider.
 - If synthesis fails, the bridge returns the successful provider answers separately.
 - A provider error does not cancel successful responses from other providers.
-- The server does not store prompts or model responses.
+- The server does not store prompts or model responses. A pending prompt is retained in this browser's local storage until it succeeds or is manually cleared.
 
 ## Security and privacy
 
