@@ -1,5 +1,5 @@
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { mkdir, access } from "node:fs/promises";
 import { createCanvas } from "@napi-rs/canvas";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -19,7 +19,7 @@ async function getOcrWorker(languages) {
         try { await access(file); } catch { throw new Error("OCR language data is missing. Run npm run ocr:download first."); }
       }
       const worker = await createWorker(languages, 1, {
-        langPath: pathToFileURL(tessdata + path.sep).href,
+        langPath: tessdata,
         cachePath: path.join(here, ".tesseract-cache"),
         gzip: true
       });
