@@ -12,7 +12,7 @@ const port = Number(env.FORGE_PORT || 8787);
 const token = env.FORGE_ACCESS_TOKEN || "";
 const allowedOrigins = new Set((env.FORGE_ALLOWED_ORIGINS || "https://mhamedshasho.github.io,http://localhost:4173,http://127.0.0.1:4173,http://localhost:8787,http://127.0.0.1:8787").split(",").map((x) => x.trim()).filter(Boolean));
 const timeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 45000), 5000), 120000);
-const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 5), 1), 8);
+const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 3), 1), 8);
 const maxRequests = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER_MINUTE || 8), 1), 60);
 const requestLog = new Map();
 const providerCooldowns = new Map();
@@ -141,24 +141,32 @@ async function handleChat(body) {
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   if (!prompt || prompt.length > 30000) throw Object.assign(new Error("Prompt must contain 1–30000 characters"), { status: 400 });
   const configured = enabledProviders();
-  const active = configured.filter((provider) => (providerCooldowns.get(provider.id) || 0) <= Date.now()).slice(0, maxParallel);
-  if (!active.length) {
+  const available = configured.filter((provider) => (providerCooldowns.get(provider.id) || 0) <= Date.now());
+  if (!available.length) {
     const retryAt = configured.length ? Math.min(...configured.map((provider) => providerCooldowns.get(provider.id) || Date.now() + 60000)) : null;
-    return { status: "waiting", answer: null, providers: configured.map((provider) => ({ provider: provider.id, label: provider.label, model: provider.model, ok: false, error: "Provider cooling down or quota exhausted" })), retryAt, retryAfterMs: retryAt ? Math.max(30000, retryAt - Date.now()) : null, reason: configured.length ? "كل المزوّدات متوقفة مؤقتاً بسبب الحصة أو التهدئة. ستُعاد المحاولة تلقائياً." : "لم يتم إعداد أي مزوّد. أضف مزوّداً أو فعّل Ollama المحلي." };
+    return { status: "waiting", answer: null, providers: configured.map((provider) => ({ provider: provider.id, label: provider.label, model: provider.model, ok: false, error: "Provider cooling down or quota exhausted" })), retryAt, retryAfterMs: retryAt ? Math.max(30000, retryAt - Date.now()) : null, reason: configured.length ? "كل المزوّدات متوقفة مؤقتاً بسبب الحصة أو التهدئة. المهمة ستُعاد تلقائياً." : "لم يتم إعداد أي مزوّد. أضف مزوّداً أو فعّل Ollama المحلي." };
   }
+  const local = available.find((provider) => provider.kind === "ollama");
+  const ordered = local ? [local, ...available.filter((provider) => provider.id !== local.id)] : available;
   const system = (typeof body.system === "string" && body.system.trim() ? body.system.trim() + "\n\n" : "") +
     "Respond conversationally in natural Syrian Arabic (Levantine, preferably Aleppine) when explaining or discussing. Keep technical terms and code accurate. If the user asks for code, provide the complete requested code without unnecessary explanation. Do not claim to have edited files, run tests, or completed actions unless tools actually did so.";
-  const results = await Promise.all(active.map(async (provider) => {
-    try {
-      const answer = await askProvider(provider, prompt, system);
-      providerCooldowns.delete(provider.id);
-      return { provider: provider.id, label: provider.label, model: provider.model, ok: true, answer };
-    } catch (error) {
-      providerCooldowns.set(provider.id, Date.now() + providerCooldownMs(error));
-      return { provider: provider.id, label: provider.label, model: provider.model, ok: false, error: String(error.message || "Provider error").slice(0, 240), retryAt: providerCooldowns.get(provider.id) };
-    }
-  }));
-  const successes = results.filter((item) => item.ok);
+  let results = [];
+  let successes = [];
+  for (let offset = 0; offset < ordered.length && successes.length < 2; offset += maxParallel) {
+    const batch = ordered.slice(offset, offset + maxParallel);
+    const batchResults = await Promise.all(batch.map(async (provider) => {
+      try {
+        const answer = await askProvider(provider, prompt, system);
+        providerCooldowns.delete(provider.id);
+        return { provider: provider.id, label: provider.label, model: provider.model, ok: true, answer };
+      } catch (error) {
+        providerCooldowns.set(provider.id, Date.now() + providerCooldownMs(error));
+        return { provider: provider.id, label: provider.label, model: provider.model, ok: false, error: String(error.message || "Provider error").slice(0, 240), retryAt: providerCooldowns.get(provider.id) };
+      }
+    }));
+    results.push(...batchResults);
+    successes = results.filter((item) => item.ok);
+  }
   if (!successes.length) {
     const retryAt = Math.min(...results.map((item) => item.retryAt || Date.now() + 60000));
     return { status: "waiting", requestId: randomUUID(), results, providers: results, answer: null, retryAt, retryAfterMs: Math.max(30000, retryAt - Date.now()), reason: "كل المزوّدات المتاحة حالياً غير متاحة أو استنفدت حصتها. ستُعاد المحاولة تلقائياً." };
@@ -167,7 +175,7 @@ async function handleChat(body) {
   let synthesisProvider = null;
   if (successes.length > 1) {
     const preferred = env.FORGE_SYNTHESIS_PROVIDER || successes[0].provider;
-    const synthesizer = providers.find((provider) => provider.id === preferred && successes.some((item) => item.provider === provider.id)) || providers.find((provider) => successes.some((item) => item.provider === provider.id));
+    const synthesizer = providers.find((provider) => provider.kind === "ollama" && successes.some((item) => item.provider === provider.id)) || providers.find((provider) => provider.id === preferred && successes.some((item) => item.provider === provider.id)) || providers.find((provider) => successes.some((item) => item.provider === provider.id));
     if (synthesizer) {
       const combined = successes.map((item) => "## " + item.label + " (" + item.model + ")\n" + item.answer).join("\n\n");
       try {
