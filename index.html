@@ -12,6 +12,7 @@
 </head>
 <body>
   <div class="app-shell">
+  <div class="license-gate" id="licenseGate"><section class="license-gate-card"><div class="brand-mark"><span>R</span><i></i></div><div class="eyebrow">PERSONAL LICENSE PROTECTION</div><h1>REDRO FORGE</h1><p>أدخل رمز الوصول المحلي ومفتاح الترخيص الموقّع لفتح مساحة العمل.</p><label for="gateToken">رمز الخادم المحلي</label><input id="gateToken" type="password" autocomplete="off" placeholder="FORGE_ACCESS_TOKEN"><label for="gateLicense">مفتاح الترخيص</label><textarea id="gateLicense" rows="4" placeholder="الصق مفتاح REDRO FORGE هنا"></textarea><button class="primary-btn" id="activateLicense">تفعيل وفتح البرنامج</button><div id="gateStatus" class="provider-status">البرنامج مقفل حتى التحقق من الترخيص.</div></section></div>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-mark"><span>R</span><i></i></div>
@@ -109,7 +110,7 @@
       <h3>اتصال الذكاء الشخصي</h3>
       <p>يتصل التطبيق بخادم REDRO FORGE المحلي على جهازك. لا تضع مفاتيح مزوّدي الذكاء هنا.</p>
       <label for="localAiToken">رمز الوصول المحلي</label>
-      <input id="localAiToken" type="password" autocomplete="off" placeholder="FORGE_ACCESS_TOKEN">
+      <input id="localAiToken" type="password" autocomplete="off" placeholder="FORGE_ACCESS_TOKEN"><label for="settingsLicense">مفتاح الترخيص</label><textarea id="settingsLicense" rows="3" placeholder="مفتاح REDRO FORGE الموقّع"></textarea>
       <div class="modal-actions"><button class="secondary-btn" value="cancel">إغلاق</button><button class="primary-btn" id="testLocalAi" value="default">اختبار الاتصال</button></div>
       <div class="provider-status" id="providerStatus">لم يتم فحص الاتصال بعد.</div>
     </form>
