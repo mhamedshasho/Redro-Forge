@@ -1,12 +1,16 @@
 import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { verifyLicenseToken } from "./license.js";
 
 const env = process.env;
+const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const host = env.FORGE_HOST || "127.0.0.1";
 const port = Number(env.FORGE_PORT || 8787);
 const token = env.FORGE_ACCESS_TOKEN || "";
-const allowedOrigins = new Set((env.FORGE_ALLOWED_ORIGINS || "https://mhamedshasho.github.io,http://localhost:4173,http://127.0.0.1:4173").split(",").map((x) => x.trim()).filter(Boolean));
+const allowedOrigins = new Set((env.FORGE_ALLOWED_ORIGINS || "https://mhamedshasho.github.io,http://localhost:4173,http://127.0.0.1:4173,http://localhost:8787,http://127.0.0.1:8787").split(",").map((x) => x.trim()).filter(Boolean));
 const timeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 45000), 5000), 120000);
 const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 5), 1), 8);
 const maxRequests = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER_MINUTE || 8), 1), 60);
@@ -159,6 +163,42 @@ async function handleChat(body) {
   return { requestId: randomUUID(), status: "ok", answer, synthesisProvider, providers: results.map(({ provider, label, model, ok, error }) => ({ provider, label, model, ok, error })), used: successes.length };
 }
 
+const staticFiles = new Set(["/index.html", "/styles.css", "/app.js", "/manifest.webmanifest", "/sw.js"]);
+const mimeTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp"
+};
+
+async function serveApp(res, pathname) {
+  let safePath = pathname;
+  try { safePath = decodeURIComponent(pathname); } catch { return send(res, 400, { error: "Invalid path" }); }
+  if (safePath === "/") safePath = "/index.html";
+  const assetPath = safePath.startsWith("/assets/") && /^\/assets\/[a-zA-Z0-9._-]+$/.test(safePath);
+  if (!staticFiles.has(safePath) && !assetPath) return send(res, 404, { error: "Not found" });
+  const absolute = path.resolve(appRoot, "." + safePath);
+  if (!absolute.startsWith(appRoot + path.sep)) return send(res, 403, { error: "Forbidden" });
+  try {
+    const data = await readFile(absolute);
+    const extension = path.extname(absolute).toLowerCase();
+    res.writeHead(200, {
+      "Content-Type": mimeTypes[extension] || "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": safePath === "/sw.js" || safePath === "/index.html" ? "no-cache" : "public, max-age=3600",
+      "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' http://127.0.0.1:8787; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    });
+    return res.end(data);
+  } catch {
+    return send(res, 404, { error: "File not found" });
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   if (!cors(req, res)) return send(res, 403, { error: "Origin not allowed" });
   if (req.method === "OPTIONS") {
@@ -166,6 +206,7 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
   const url = new URL(req.url, "http://" + host + ":" + port);
+  if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
   if (req.method === "GET" && url.pathname === "/api/health") {
     return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token), licensingConfigured: Boolean(env.FORGE_LICENSE_PUBLIC_KEY) });
   }
