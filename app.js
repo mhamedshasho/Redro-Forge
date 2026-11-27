@@ -210,7 +210,7 @@ function saveRequirements() {
 function generateOfflinePrototype() {
   const project = projects.find((item) => item.id === activeProjectId);
   if (!project) return;
-  const safeTitle = project.name.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const safeTitle = project.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const appName = JSON.stringify(project.name).replace(/</g, "\\u003c");
   const documentText = `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -451,12 +451,19 @@ async function submitPrompt(promptOverride = null, resumed = false) {
         });
         data = await response.json().catch(() => ({}));
       } catch (networkError) {
-        pending.textContent = "انقطع الاتصال مؤقتاً. المهمة محفوظة محلياً، وستُعاد المحاولة بعد دقيقة...";
-        await sleep(60000);
-        continue;
+        localStorage.removeItem(PENDING_TASK_KEY);
+        pending.remove();
+        addChatMessage("assistant", "محرك الذكاء الخارجي غير متاح من هذا الجهاز. حوّلت طلبك إلى مخطط محلي حتى لا تتوقف.");
+        runOfflinePlanner(value);
+        return;
       }
       if (response.status === 401 || response.status === 403) throw new Error(data.error || "رمز الوصول أو الترخيص غير صالح");
-      if (data.status === "setup_required") throw new Error(data.reason || "أضف مزوّداً أولاً.");
+      if (data.status === "setup_required") {
+        localStorage.removeItem(PENDING_TASK_KEY);
+        pending.remove();
+        runOfflinePlanner(value);
+        return;
+      }
       if (data.status === "waiting" || response.status === 429) {
         const wait = Math.min(24 * 60 * 60 * 1000, Math.max(30000, Number(data.retryAfterMs) || 60000));
         const minutes = Math.max(1, Math.ceil(wait / 60000));
