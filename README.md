@@ -30,7 +30,7 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 - Import project files or a complete JSON backup.
 - Project data persists in the current browser using localStorage.
 - Chat composer connects to the local multi-provider AI bridge when configured.
-- Offline file converter for PNG/JPG/WebP images and TXT/MD/JSON/CSV/TSV/HTML text formats; files are processed in the browser.
+- Offline image/text conversion plus local PDF-to-editable-DOCX/TXT conversion with text extraction and Arabic/English OCR for scanned pages. PDF conversion runs on the local Node service.
 
 ## Local multi-provider AI bridge
 
@@ -40,13 +40,13 @@ The bridge runs on the user's own computer, binds to 127.0.0.1 by default, and k
 
 See [Local AI setup](./server/README.md) and [AI orchestration design](./docs/AI-ORCHESTRATION.md).
 
-## Important limitations
+## Signed license system\n\nThe repository remains public by design. A local Ed25519 license issuer creates signed license files for the owner and invited licensees. The private signing key is generated and retained on the owner’s computer; the public key is configured in the local server. The PWA requires a valid license to unlock, and the local AI/PDF endpoints verify it server-side. This is a practical access-control layer, not a guarantee against source-code copying or deliberate client modification while the repository is public.\n\nSee [license and PDF setup](./server/README.md).\n\n## Important limitations
 
-- The local AI bridge source is committed, but it is not running on GitHub Pages. It must be installed and configured on the user’s own computer before chat can work.
-- No cloud build, APK generation, account system, project password protection, or cross-device sync is implemented yet. The local AI bridge is a development foundation, not a finished autonomous code-builder.
-- Project metadata and requirements are stored in this browser only. They are not encrypted and are unsuitable for secrets or sensitive data.
+- The local AI bridge and PDF converter source are committed, but the local service must be installed and configured on the user’s computer before these features can work.
+- No cloud build, APK generation, or cross-device sync is implemented yet. The local license system protects the local AI and PDF service endpoints; it is not DRM that can prevent someone from modifying publicly visible client source.
+- Project metadata and requirements are stored in this browser only. They are not encrypted and are unsuitable for secrets or sensitive data.\n- Offline licenses cannot be remotely revoked after distribution. To invalidate previously issued licenses, the owner must rotate the signing key and issue new licenses.
 - JSON backups are manual; keep copies somewhere safe.
-- File conversion currently supports common image and text/data formats only. PDF, DOCX, XLSX, PPTX, and archive conversion are not yet implemented.
+- PDF conversion currently supports PDF to DOCX/TXT only. DOCX/XLSX/PPTX input conversion and archive conversion are not implemented.
 - The service worker caches the application shell; it does not provide cloud backup.
 - GitHub Pages has not been enabled or deployed by this commit.
 
