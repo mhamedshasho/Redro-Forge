@@ -29,11 +29,12 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 - Export one project or all projects as JSON.
 - Import project files or a complete JSON backup.
 - Project data persists in the current browser using localStorage.
-- Chat composer and starter prompts are interface-only until a secure AI backend is connected.
+- Chat composer connects to the local multi-provider AI bridge when configured.
+- Offline file converter for PNG/JPG/WebP images and TXT/MD/JSON/CSV/TSV/HTML text formats; files are processed in the browser.
 
 ## Local multi-provider AI bridge
 
-A dependency-free Node.js bridge is available in the server folder. It can coordinate Gemini, Groq, OpenRouter, Cerebras, and an optional local Ollama model. Configured providers answer in parallel, and a lead provider synthesizes successful answers. Provider availability and free quotas depend on each provider and can change.
+A dependency-free Node.js bridge is available in the server folder. It can coordinate Gemini, Groq, OpenRouter, Cerebras, and an optional local Ollama model. Configured providers answer in parallel, and a lead provider synthesizes successful answers. Only providers with no-cost access tiers are configured by default: Gemini API free tier, Groq developer free tier, OpenRouter free-model routing, and Cerebras developer free tier. These are not unlimited guarantees: free quotas, model eligibility, signup rules, and availability can change. The bridge never intentionally selects a paid model, but account billing settings and provider policies remain outside this app.
 
 The bridge runs on the user's own computer, binds to 127.0.0.1 by default, and keeps provider keys in a local server/.env file. The PWA connects using a session-only local access token. No Cloudflare, Supabase, hosted database, or paid backend is used.
 
@@ -45,6 +46,7 @@ See [Local AI setup](./server/README.md) and [AI orchestration design](./docs/AI
 - No cloud build, APK generation, account system, project password protection, or cross-device sync is implemented yet. The local AI bridge is a development foundation, not a finished autonomous code-builder.
 - Project metadata and requirements are stored in this browser only. They are not encrypted and are unsuitable for secrets or sensitive data.
 - JSON backups are manual; keep copies somewhere safe.
+- File conversion currently supports common image and text/data formats only. PDF, DOCX, XLSX, PPTX, and archive conversion are not yet implemented.
 - The service worker caches the application shell; it does not provide cloud backup.
 - GitHub Pages has not been enabled or deployed by this commit.
 
