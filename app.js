@@ -323,6 +323,7 @@ async function submitPrompt(promptOverride = null, resumed = false) {
         continue;
       }
       if (response.status === 401 || response.status === 403) throw new Error(data.error || "رمز الوصول أو الترخيص غير صالح");
+      if (data.status === "setup_required") throw new Error(data.reason || "أضف مزوّداً أولاً.");
       if (data.status === "waiting" || response.status === 429) {
         const wait = Math.min(24 * 60 * 60 * 1000, Math.max(30000, Number(data.retryAfterMs) || 60000));
         const minutes = Math.max(1, Math.ceil(wait / 60000));
@@ -414,7 +415,9 @@ function updateVoiceButtons() {
 function speakAnswer(text) {
   if (!voiceOutputEnabled || !("speechSynthesis" in window) || !text) return;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(String(text).slice(0, 12000));
+  const spokenText = String(text).replace(/```[\s\S]*?```/g, "تم إنشاء مقطع برمجي.").replace(/`([^`]+)`/g, "$1").replace(/[#*_>-]/g, " ").slice(0, 9000);
+  if (!spokenText.trim()) return;
+  const utterance = new SpeechSynthesisUtterance(spokenText);
   const voices = window.speechSynthesis.getVoices();
   utterance.voice = voices.find((voice) => /^ar-SY/i.test(voice.lang)) ||
     voices.find((voice) => /^ar(-|_)/i.test(voice.lang));
