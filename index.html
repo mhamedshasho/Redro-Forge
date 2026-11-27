@@ -34,7 +34,7 @@
       <header class="topbar">
         <button class="icon-btn menu-btn" id="openSidebar" aria-label="فتح القائمة">☰</button>
         <div class="breadcrumb"><span>REDRO FORGE</span><i>/</i><strong id="crumb">مساحة العمل</strong></div>
-        <div class="top-actions"><span class="local-pill"><i></i> LOCAL</span><button class="icon-btn" id="languageToggle" aria-label="Switch language">EN</button></div>
+        <div class="top-actions"><span class="local-pill" id="aiStatusPill"><i></i> AI OFFLINE</span><button class="icon-btn" id="localAiSettings" aria-label="إعداد الذكاء الاصطناعي">⚙</button><button class="icon-btn" id="languageToggle" aria-label="Switch language">EN</button></div>
       </header>
       <section class="view active" id="workspaceView">
         <div class="welcome">
@@ -43,7 +43,7 @@
           <p>ابدأ بوصف التطبيق الذي تريد بناءه. سنرتّب المتطلبات أولاً، ثم نحدد التقنية وخطة التنفيذ.</p>
           <div class="quick-chips"><button data-prompt="أريد بناء تطبيق إدارة مهام يعمل دون إنترنت">تطبيق دون إنترنت <span>↗</span></button><button data-prompt="أريد بناء تطبيق Android مع لوحة تحكم">تطبيق Android <span>↗</span></button><button data-prompt="أريد بناء موقع ويب متجاوب">موقع ويب <span>↗</span></button></div>
         </div>
-        <div class="composer-wrap">
+        <div class="chat-output" id="chatOutput" aria-live="polite"></div><div class="composer-wrap">
           <div class="composer">
             <textarea id="promptInput" rows="2" placeholder="صف فكرتك بالتفصيل... ما المشكلة التي تريد حلها؟"></textarea>
             <div class="composer-footer"><div class="composer-hints"><span class="spark">✳</span> مساعد بناء المشاريع <span class="hint-sep">·</span> جلسة مستقلة</div><button class="send-btn" id="sendPrompt" aria-label="إرسال">↑</button></div>
@@ -76,6 +76,17 @@
       <h3>مشروع جديد</h3><p>ابدأ بتسمية مشروعك. يمكنك تعديل الاسم لاحقاً.</p>
       <label for="projectName">اسم المشروع</label><input id="projectName" maxlength="60" required placeholder="مثال: Redro Tasks">
       <div class="modal-actions"><button class="secondary-btn" value="cancel">إلغاء</button><button class="primary-btn" id="createProject" value="default">إنشاء المشروع</button></div>
+    </form>
+  </dialog>
+  <dialog id="aiSettingsDialog" class="modal">
+    <form method="dialog" id="aiSettingsForm">
+      <div class="modal-top"><span class="eyebrow">PERSONAL AI CONNECTION</span><button class="icon-btn" value="cancel" aria-label="إغلاق">×</button></div>
+      <h3>اتصال الذكاء الشخصي</h3>
+      <p>يتصل التطبيق بخادم REDRO FORGE المحلي على جهازك. لا تضع مفاتيح مزوّدي الذكاء هنا.</p>
+      <label for="localAiToken">رمز الوصول المحلي</label>
+      <input id="localAiToken" type="password" autocomplete="off" placeholder="FORGE_ACCESS_TOKEN">
+      <div class="modal-actions"><button class="secondary-btn" value="cancel">إغلاق</button><button class="primary-btn" id="testLocalAi" value="default">اختبار الاتصال</button></div>
+      <div class="provider-status" id="providerStatus">لم يتم فحص الاتصال بعد.</div>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status"></div>
