@@ -4,7 +4,7 @@
 
 > Proprietary project — all rights reserved. No license is granted to third parties.
 
-REDRO FORGE is being developed as a private, personal-first application-building assistant.
+REDRO FORGE is a personal-first application-building assistant. The repository is intentionally **public** as requested; its source is visible, but the proprietary notice does not grant reuse rights.
 
 ## Product direction
 
@@ -20,6 +20,22 @@ REDRO FORGE is being developed as a private, personal-first application-building
 - Separate project workspaces and independent project protection.
 - Each conversation starts independently; project files remain stored separately.
 
+## Current MVP foundation
+
+- Responsive Arabic-first dark interface with Redro red accents.
+- Installable PWA manifest and service worker shell.
+- Local project creation, listing, opening, and deletion.
+- Project metadata persists in the current browser using localStorage.
+- Chat composer and starter prompts are interface-only until a secure AI backend is connected.
+
+## Important limitations
+
+- No AI provider is connected yet; the composer does not generate code.
+- No cloud build, APK generation, account system, password protection, or cross-device sync is implemented yet.
+- Project metadata is stored in this browser only. It is not encrypted or suitable for secrets or sensitive data.
+- The service worker caches the application shell; it does not provide cloud backup.
+- GitHub Pages has not been enabled or deployed by this commit.
+
 ## Development principles
 
 - Build a working MVP before expanding.
@@ -29,12 +45,8 @@ REDRO FORGE is being developed as a private, personal-first application-building
 - Never expose provider credentials or secrets in client-side code.
 - Do not enable paid infrastructure or public deployment without explicit approval.
 
-## Current status
-
-Initial repository setup. Product implementation has not yet been committed.
-
 ## Ownership
 
 Copyright (c) 2026 Muhammad Shasho. All rights reserved.
 
-See [LICENSE](./LICENSE). Repository access does not grant permission to copy, modify, use, or redistribute the project.
+See [LICENSE](./LICENSE). Repository visibility is public by choice; access does not grant permission to copy, modify, use, or redistribute the project.
