@@ -12,13 +12,29 @@ The hosted adapters are pinned in code to the free-tier model routes: Gemini 2.5
 
 ## Setup
 
-1. Copy .env.example to .env.
-2. Add only the provider keys you have chosen to use.
-3. Set FORGE_ACCESS_TOKEN to a long random secret.
-4. Keep .env private and never commit it.
-5. Run `npm install` from this directory.\n6. Run `npm run license:keys` once. Copy the printed `FORGE_LICENSE_PUBLIC_KEY=...` line into `.env`. Keep `license-private.pem` offline; never commit it.\n7. Run `npm run license:issue -- --licensee="Your Name" --days=never` to create your own license file. Repeat with your uncle’s name to create his separate license.\n8. Run `npm run ocr:download` once to download the open Arabic and English OCR language data to this computer.\n9. Run `npm start`.
+From the `server` folder, run:
 
-The server binds to 127.0.0.1 by default and accepts only configured browser origins. Do not change the host to 0.0.0.0 unless you understand and intentionally configure LAN exposure.
+```bash
+npm run bootstrap
+```
+
+The bootstrap command installs dependencies, creates a local Ed25519 signing keypair, creates the owner's perpetual `forge,pdf` license, downloads Arabic and English OCR language data, and creates `.env` with a random local access token. It asks for the owner's license name. It does not configure hosted AI providers; add optional free-tier API keys to `.env` or install Ollama for local inference.
+
+To issue a separate license for your uncle:
+
+```bash
+npm run license:issue -- --licensee="Uncle" --days=never --features=pdf
+```
+
+The resulting `license-*.txt` file is the license to share. Use `--features=forge,pdf` if that person should also use the personal AI builder. The signing private key stays in `license-private.pem`; never share it or commit it. The app requires the local access token from `.env` and the signed license token from the license file.
+
+Start the local engine with:
+
+```bash
+npm start
+```
+
+The server binds to `127.0.0.1` by default and accepts only configured browser origins. Do not change the host to `0.0.0.0` unless you understand and intentionally configure LAN exposure.
 
 ## Multi-provider workflow
 
@@ -32,7 +48,9 @@ The server binds to 127.0.0.1 by default and accepts only configured browser ori
 
 - Provider API keys stay in the local .env file and are sent only from this local server to the selected provider.
 - The browser talks to 127.0.0.1; provider keys are never sent to the browser.
-- /api/chat and /api/pdf/convert require both FORGE_ACCESS_TOKEN and a valid signed license.\n- License signatures use Ed25519. The private signing key remains on the license issuer’s computer; the server stores only the public verification key.\n- A license includes the licensee name, features, issue date, and optional expiry. Features are `forge` and `pdf`.
+- /api/chat and /api/pdf/convert require both FORGE_ACCESS_TOKEN and a valid signed license.
+- License signatures use Ed25519. The private signing key remains on the license issuer’s computer; the server stores only the public verification key.
+- A license includes the licensee name, features, issue date, and optional expiry. Features are `forge` and `pdf`.
 - The local server has a request-size limit, a timeout, an origin allowlist, and a basic per-minute request limit.
 - Prompts are sent to every enabled provider. Do not include passwords, private keys, or sensitive personal information.
 - Free API providers are third parties. Their own privacy and retention policies apply.
@@ -41,7 +59,9 @@ The server binds to 127.0.0.1 by default and accepts only configured browser ori
 ## API
 
 - GET /api/health — provider availability metadata, no keys.
-- POST /api/chat — authenticated JSON body: { "prompt": "..." }.\n- GET /api/license/verify — validates the signed license in the `X-Forge-License` header.\n- POST /api/pdf/convert?format=docx|txt&ocr=auto — converts PDF text to editable DOCX or TXT. It uses embedded text when available and Arabic/English OCR on scanned pages. Upload the raw PDF as `application/pdf`; include `Authorization` and `X-Forge-License` headers.
+- POST /api/chat — authenticated JSON body: { "prompt": "..." }.
+- GET /api/license/verify — validates the signed license in the `X-Forge-License` header.
+- POST /api/pdf/convert?format=docx|txt&ocr=auto — converts PDF text to editable DOCX or TXT. It uses embedded text when available and Arabic/English OCR on scanned pages. Upload the raw PDF as `application/pdf`; include `Authorization` and `X-Forge-License` headers.
 
 This bridge is an early development component. Review the code and provider terms before using it with private project material.
 
