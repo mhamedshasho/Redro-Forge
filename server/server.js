@@ -159,7 +159,7 @@ const server = http.createServer(async (req, res) => {
   }
   const url = new URL(req.url, "http://" + host + ":" + port);
   if (req.method === "GET" && url.pathname === "/api/health") {
-    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authenticated: Boolean(token) });
+    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token) });
   }
   if (url.pathname !== "/api/chat" || req.method !== "POST") return send(res, 404, { error: "Not found" });
   if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
