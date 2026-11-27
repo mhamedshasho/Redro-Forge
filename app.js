@@ -703,27 +703,45 @@ $("testLocalAi").addEventListener("click", (event) => {
   event.preventDefault();
   testLocalAi();
 });
-checkLocalAi();
-$("gateToken").value = localAiToken;
-$("gateLicense").value = localAiLicense;
-$("activateLicense").addEventListener("click", async () => {
-  $("activateLicense").disabled = true;
-  $("gateStatus").textContent = "جارٍ التحقق من الترخيص...";
-  try {
-    const result = await activateLocalLicense($("gateToken").value.trim(), $("gateLicense").value.trim());
-    $("gateStatus").textContent = "الترخيص مفعل باسم " + result.license.licensee;
-    notify("تم تفعيل البرنامج");
-    resumePendingPrompt();
-  } catch (error) {
-    $("gateStatus").textContent = error.message;
-  } finally {
-    $("activateLicense").disabled = false;
+const FORGE_MASTER_PASSWORD = "Redro!Forge#7Violet_92x";
+const FORGE_UNLOCK_KEY = "redro-forge-device-unlocked-v1";
+function unlockForge() {
+  $("licenseGate").classList.add("hidden");
+  localStorage.setItem(FORGE_UNLOCK_KEY, "true");
+  $("gatePassword").value = "";
+  $("gateStatus").textContent = "تم فتح مساحة العمل على هذا الجهاز.";
+  if (localAiToken && localAiLicense) {
+    activateLocalLicense(localAiToken, localAiLicense)
+      .then(() => resumePendingPrompt())
+      .catch(() => setAiStatus(false, "AI SETUP REQUIRED"));
   }
+}
+function checkForgePassword() {
+  const entered = $("gatePassword").value;
+  if (entered !== FORGE_MASTER_PASSWORD) {
+    $("gateStatus").textContent = "كلمة المرور غير صحيحة. حاول مرة أخرى.";
+    $("gatePassword").value = "";
+    $("gatePassword").focus();
+    return;
+  }
+  unlockForge();
+  notify("أهلاً بك في REDRO FORGE");
+}
+$("unlockForge").addEventListener("click", checkForgePassword);
+$("gatePassword").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") checkForgePassword();
 });
-if (localAiToken && localAiLicense) {
-  activateLocalLicense(localAiToken, localAiLicense).then(() => resumePendingPrompt()).catch(() => $("licenseGate").classList.remove("hidden"));
+checkLocalAi();
+if (localStorage.getItem(FORGE_UNLOCK_KEY) === "true") {
+  $("licenseGate").classList.add("hidden");
+  if (localAiToken && localAiLicense) {
+    activateLocalLicense(localAiToken, localAiLicense)
+      .then(() => resumePendingPrompt())
+      .catch(() => setAiStatus(false, "AI SETUP REQUIRED"));
+  }
 } else {
   $("licenseGate").classList.remove("hidden");
+  setTimeout(() => $("gatePassword").focus(), 100);
 }
 $("convertFile").addEventListener("change", (event) => acceptConvertFile(event.target.files[0]));
 $("runConversion").addEventListener("click", runFileConversion);
