@@ -599,7 +599,8 @@ $("promptInput").addEventListener("keydown", (event) => {
 });
 $("languageToggle").addEventListener("click", () => notify("واجهة اللغة الإنجليزية قيد الإعداد"));
 $("localAiSettings").addEventListener("click", async () => {
-  $("localAiToken").value = localAiToken;\n  $("settingsLicense").value = localAiLicense;
+  $("localAiToken").value = localAiToken;
+  $("settingsLicense").value = localAiLicense;
   $("aiSettingsDialog").showModal();
   await checkLocalAi();
 });
@@ -608,6 +609,26 @@ $("testLocalAi").addEventListener("click", (event) => {
   testLocalAi();
 });
 checkLocalAi();
+$("gateToken").value = localAiToken;
+$("gateLicense").value = localAiLicense;
+$("activateLicense").addEventListener("click", async () => {
+  $("activateLicense").disabled = true;
+  $("gateStatus").textContent = "جارٍ التحقق من الترخيص...";
+  try {
+    const result = await activateLocalLicense($("gateToken").value.trim(), $("gateLicense").value.trim());
+    $("gateStatus").textContent = "الترخيص مفعل باسم " + result.license.licensee;
+    notify("تم تفعيل البرنامج");
+  } catch (error) {
+    $("gateStatus").textContent = error.message;
+  } finally {
+    $("activateLicense").disabled = false;
+  }
+});
+if (localAiToken && localAiLicense) {
+  activateLocalLicense(localAiToken, localAiLicense).catch(() => $("licenseGate").classList.remove("hidden"));
+} else {
+  $("licenseGate").classList.remove("hidden");
+}
 $("convertFile").addEventListener("change", (event) => acceptConvertFile(event.target.files[0]));
 $("runConversion").addEventListener("click", runFileConversion);
 $("converterDrop").addEventListener("dragover", (event) => { event.preventDefault(); $("converterDrop").classList.add("dragover"); });
