@@ -7,7 +7,7 @@ const port = Number(env.FORGE_PORT || 8787);
 const token = env.FORGE_ACCESS_TOKEN || "";
 const allowedOrigins = new Set((env.FORGE_ALLOWED_ORIGINS || "https://mhamedshasho.github.io,http://localhost:4173,http://127.0.0.1:4173").split(",").map((x) => x.trim()).filter(Boolean));
 const timeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 45000), 5000), 120000);
-const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 4), 1), 8);
+const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 5), 1), 8);
 const maxRequests = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER_MINUTE || 8), 1), 60);
 const requestLog = new Map();
 
@@ -133,7 +133,7 @@ async function handleChat(body) {
   let synthesisProvider = null;
   if (successes.length > 1) {
     const preferred = env.FORGE_SYNTHESIS_PROVIDER || successes[0].provider;
-    const synthesizer = providers.find((p) => p.id === preferred && enabledProviders().some((x) => x.id === p.id)) || providers.find((p) => successes.some((x) => x.provider === p.id));
+    const synthesizer = providers.find((p) => p.id === preferred && successes.some((x) => x.provider === p.id)) || providers.find((p) => successes.some((x) => x.provider === p.id));
     if (synthesizer) {
       const combined = successes.map((item) => "## " + item.label + " (" + item.model + ")\n" + item.answer).join("\n\n");
       try {
