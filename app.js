@@ -847,6 +847,24 @@ $("testLocalAi").addEventListener("click", (event) => {
   event.preventDefault();
   testLocalAi();
 });
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  $("installApp").hidden = false;
+});
+$("installApp").addEventListener("click", async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  $("installApp").hidden = true;
+});
+window.addEventListener("appinstalled", () => {
+  $("installApp").hidden = true;
+  notify("تم تثبيت REDRO FORGE");
+});
+
 const FORGE_MASTER_PASSWORD = "Redro!Forge#7Violet_92x";
 const FORGE_UNLOCK_KEY = "redro-forge-device-unlocked-v1";
 function unlockForge() {
