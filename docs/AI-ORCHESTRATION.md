@@ -21,7 +21,7 @@ One personal AI workspace that can coordinate multiple free-tier hosted APIs and
 - Cerebras API
 - Ollama local runtime
 
-These adapters are configurable. Free-tier eligibility, quotas, model identifiers, and availability may change without notice. A provider is active only when its key/configuration is present.
+Hosted adapters are pinned to the provider free-tier routes; Ollama is local. No paid model selection is implemented. Free-tier quotas, account eligibility, and model availability may change. The app cannot control billing settings on a third-party account; configure each provider account to prevent paid usage.
 
 ## Why the local bridge exists
 
