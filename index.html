@@ -36,7 +36,7 @@
       <header class="topbar">
         <button class="icon-btn menu-btn" id="openSidebar" aria-label="فتح القائمة">☰</button>
         <div class="breadcrumb"><span>REDRO FORGE</span><i>/</i><strong id="crumb">مساحة العمل</strong></div>
-        <div class="top-actions"><span class="local-pill" id="aiStatusPill"><i></i> AI OFFLINE</span><button class="icon-btn" id="localAiSettings" aria-label="إعداد الذكاء الاصطناعي">⚙</button><button class="icon-btn" id="languageToggle" aria-label="Switch language">EN</button></div>
+        <div class="top-actions"><span class="local-pill" id="aiStatusPill"><i></i> AI OFFLINE</span><button class="icon-btn" id="localAiSettings" aria-label="خيارات محرك الذكاء الإضافي" title="محرك إضافي اختياري">⚙</button><button class="icon-btn" id="languageToggle" aria-label="Switch language">EN</button></div>
       </header>
       <section class="view active" id="workspaceView">
         <div class="welcome">
@@ -48,7 +48,7 @@
         <div class="chat-output" id="chatOutput" aria-live="polite"></div><div class="composer-wrap">
           <div class="composer">
             <textarea id="promptInput" rows="2" placeholder="صف فكرتك بالتفصيل... ما المشكلة التي تريد حلها؟"></textarea>
-            <div class="composer-footer"><div class="composer-hints"><span class="spark">✳</span> مساعد بناء المشاريع <span class="hint-sep">·</span> جلسة مستقلة</div><div class="composer-controls"><button class="voice-btn" id="voiceInput" type="button" aria-label="إملاء صوتي" title="إملاء صوتي">🎙️</button><button class="voice-btn" id="voiceOutput" type="button" aria-label="تشغيل أو إيقاف الإجابة الصوتية" aria-pressed="false" title="الإجابة الصوتية">🔈</button><button class="voice-btn voice-stop" id="voiceStop" type="button" aria-label="إيقاف الصوت" title="إيقاف الصوت">■</button><button class="send-btn" id="sendPrompt" aria-label="إرسال">↑</button></div></div>
+            <div class="composer-footer"><div class="composer-hints"><span class="spark">✳</span> مخطط مشاريع محلي <span class="hint-sep">·</span> دون إعداد</div><div class="composer-controls"><button class="voice-btn" id="voiceInput" type="button" aria-label="إملاء صوتي" title="إملاء صوتي">🎙️</button><button class="voice-btn" id="voiceOutput" type="button" aria-label="تشغيل أو إيقاف الإجابة الصوتية" aria-pressed="false" title="الإجابة الصوتية">🔈</button><button class="voice-btn voice-stop" id="voiceStop" type="button" aria-label="إيقاف الصوت" title="إيقاف الصوت">■</button><button class="send-btn" id="sendPrompt" aria-label="إرسال">↑</button></div></div>
           </div>
           <div class="composer-note">Enter للإرسال · Shift + Enter لسطر جديد</div>
         </div>
@@ -90,7 +90,7 @@
       <section class="view" id="projectView">
         <div class="project-detail-head"><button class="back-btn" id="backProjects">← كل المشاريع</button><span class="project-tag">PROJECT WORKSPACE</span></div>
         <div class="page-heading"><div><div class="eyebrow">PROJECT OVERVIEW</div><h2 id="detailTitle">مشروع جديد</h2><p id="detailDate"></p></div><div class="page-actions"><button class="primary-btn" id="generatePrototype">إنشاء نموذج أولي</button><button class="danger-btn" id="deleteProject">حذف المشروع</button></div></div>
-        <div class="project-info-grid"><article><small>الحالة</small><strong><i class="status-dot"></i> قيد التخطيط</strong></article><article><small>طريقة التخزين</small><strong>هذا المتصفح فقط</strong></article><article><small>البناء</small><strong>غير مفعّل بعد</strong></article></div><section class="requirements-panel"><div class="requirements-heading"><div><div class="eyebrow">PROJECT BRIEF</div><h3>متطلبات المشروع</h3><p>دوّن الفكرة والوظائف المطلوبة والقرارات المهمة. تُحفظ محلياً على هذا الجهاز.</p></div><button class="secondary-btn" id="exportProject">تصدير المشروع</button></div><textarea id="projectRequirements" rows="9" maxlength="100000" placeholder="ما فكرة المشروع؟ من سيستخدمه؟ ما الوظائف المطلوبة؟ هل يعمل دون إنترنت؟"></textarea><div class="requirements-footer"><span id="requirementsStatus">غير محفوظ</span><button class="primary-btn" id="saveRequirements">حفظ المتطلبات</button></div></section>
+        <div class="project-info-grid"><article><small>الحالة</small><strong><i class="status-dot"></i> قيد التخطيط</strong></article><article><small>طريقة التخزين</small><strong>هذا المتصفح فقط</strong></article><article><small>النموذج الأولي</small><strong>إنشاء وتنزيل متاح</strong></article></div><section class="requirements-panel"><div class="requirements-heading"><div><div class="eyebrow">PROJECT BRIEF</div><h3>متطلبات المشروع</h3><p>دوّن الفكرة والوظائف المطلوبة والقرارات المهمة. تُحفظ محلياً على هذا الجهاز.</p></div><button class="secondary-btn" id="exportProject">تصدير المشروع</button></div><textarea id="projectRequirements" rows="9" maxlength="100000" placeholder="ما فكرة المشروع؟ من سيستخدمه؟ ما الوظائف المطلوبة؟ هل يعمل دون إنترنت؟"></textarea><div class="requirements-footer"><span id="requirementsStatus">غير محفوظ</span><button class="primary-btn" id="saveRequirements">حفظ المتطلبات</button></div></section>
         <div class="notice"><span>ⓘ</span><p>بيانات المشروع الوصفية محفوظة محلياً في هذا المتصفح. لا تضع كلمات مرور أو مفاتيح API أو بيانات حساسة هنا. المزامنة السحابية والنسخ الاحتياطي لم تتم إضافتهما بعد.</p></div>
       </section>
       <footer class="footer"><span>REDRO FORGE <b>·</b> EARLY FOUNDATION</span><span>BUILT FOR CREATORS <i>✳</i></span></footer>
@@ -108,7 +108,7 @@
     <form method="dialog" id="aiSettingsForm">
       <div class="modal-top"><span class="eyebrow">PERSONAL AI CONNECTION</span><button class="icon-btn" value="cancel" aria-label="إغلاق">×</button></div>
       <h3>اتصال الذكاء الشخصي</h3>
-      <p>هذا اتصال اختياري بمحرك محلي متقدم. لا تحتاجه لإنشاء مخططات المشاريع وحفظها من الهاتف. لا تضع مفاتيح مزوّدي الذكاء هنا.</p>
+      <p>هذا اتصال اختياري بمحرك ذكاء محلي متقدم. لن تحتاجه للتخطيط وإنشاء النموذج الأولي وتنزيله. لا تضع مفاتيح مزوّدي الذكاء هنا.</p>
       <label for="localAiToken">رمز الوصول المحلي</label>
       <input id="localAiToken" type="password" autocomplete="off" placeholder="FORGE_ACCESS_TOKEN"><label for="settingsLicense">مفتاح الترخيص</label><textarea id="settingsLicense" rows="3" placeholder="مفتاح REDRO FORGE الموقّع"></textarea>
       <div class="modal-actions"><button class="secondary-btn" value="cancel">إغلاق</button><button class="primary-btn" id="testLocalAi" value="default">اختبار الاتصال</button></div>
