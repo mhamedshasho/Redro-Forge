@@ -3,6 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=20.6.0"},
-  "scripts": {"start": "node --env-file=.env server.js"}
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "license:keys": "node issue-license-keys.mjs",
+    "license:issue": "node --env-file=.env issue-license.mjs",
+    "ocr:download": "node download-ocr-data.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.80",
+    "docx": "^9.5.1",
+    "pdfjs-dist": "^4.10.38",
+    "tesseract.js": "^6.0.1"
+  }
 }
