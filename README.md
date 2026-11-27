@@ -23,7 +23,7 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 ## Current MVP foundation
 
 - Responsive Arabic-first dark interface with Redro red accents.
-- Installable PWA manifest and service worker application-shell cache.
+- Installable PWA manifest and service worker application-shell cache, with a one-tap install action when the browser supports it.
 - Local project creation, listing, opening, and deletion.
 - Project brief/requirements editor saved per project.
 - Export one project or all projects as JSON.
