@@ -453,7 +453,6 @@ async function submitPrompt(promptOverride = null, resumed = false) {
       } catch (networkError) {
         localStorage.removeItem(PENDING_TASK_KEY);
         pending.remove();
-        addChatMessage("assistant", "محرك الذكاء الخارجي غير متاح من هذا الجهاز. حوّلت طلبك إلى مخطط محلي حتى لا تتوقف.");
         runOfflinePlanner(value);
         return;
       }
