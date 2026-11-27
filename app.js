@@ -4,24 +4,109 @@ let projects = loadProjects();
 let activeProjectId = null;
 let toastTimer;
 
+function createId() {
+  return globalThis.crypto?.randomUUID?.() || "project-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+}
+
 function loadProjects() {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(value) ? value : [];
+    if (!Array.isArray(value)) return [];
+    return value.filter((item) => item && typeof item.id === "string" && typeof item.name === "string").map((item) => ({
+      id: item.id,
+      name: item.name.trim().slice(0, 60),
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+      requirements: typeof item.requirements === "string" ? item.requirements.slice(0, 100000) : ""
+    }));
   } catch {
     return [];
   }
-}
-
-function saveProjects() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
 }
 
 function notify(message) {
   $("toast").textContent = message;
   $("toast").classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2600);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2800);
+}
+
+function saveProjects() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+    return true;
+  } catch {
+    notify("تعذّر الحفظ. مساحة التخزين قد تكون ممتلئة.");
+    return false;
+  }
+}
+
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportAllProjects() {
+  downloadJson("redro-forge-backup.json", {
+    format: "redro-forge-backup",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    projects
+  });
+  notify("تم تجهيز النسخة الاحتياطية");
+}
+
+function exportCurrentProject() {
+  const project = projects.find((item) => item.id === activeProjectId);
+  if (!project) return;
+  const safeName = project.name.replace(/[^a-z0-9-_]/gi, "-").slice(0, 40) || "project";
+  downloadJson("redro-forge-" + safeName + ".json", {
+    format: "redro-forge-project",
+    version: 1,
+    project
+  });
+  notify("تم تصدير المشروع");
+}
+
+async function importProjects(file) {
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    notify("حجم ملف النسخة الاحتياطية أكبر من 2 ميغابايت");
+    $("importFile").value = "";
+    return;
+  }
+  try {
+    const parsed = JSON.parse(await file.text());
+    const incoming = parsed.format === "redro-forge-project" ? [parsed.project] :
+      parsed.format === "redro-forge-backup" && Array.isArray(parsed.projects) ? parsed.projects : null;
+    if (!incoming || incoming.length > 1000) throw new Error("invalid");
+    const valid = incoming.filter((item) => item && typeof item.name === "string" && item.name.trim()).map((item) => ({
+      id: typeof item.id === "string" ? item.id : createId(),
+      name: item.name.trim().slice(0, 60),
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+      requirements: typeof item.requirements === "string" ? item.requirements.slice(0, 100000) : ""
+    }));
+    if (!valid.length) throw new Error("empty");
+    const known = new Set(projects.map((item) => item.id));
+    valid.forEach((item) => {
+      if (known.has(item.id)) item.id = createId();
+      known.add(item.id);
+      projects.push(item);
+    });
+    if (!saveProjects()) return;
+    renderProjects();
+    notify("تم استيراد " + valid.length + " مشروع");
+  } catch {
+    notify("ملف النسخة الاحتياطية غير صالح أو تالف");
+  } finally {
+    $("importFile").value = "";
+  }
 }
 
 function showView(name) {
@@ -86,9 +171,12 @@ function createProject(event) {
   event.preventDefault();
   const name = $("projectName").value.trim();
   if (!name) return;
-  const project = { id: crypto.randomUUID(), name, createdAt: new Date().toISOString(), requirements: "" };
+  const project = { id: createId(), name, createdAt: new Date().toISOString(), requirements: "" };
   projects.unshift(project);
-  saveProjects();
+  if (!saveProjects()) {
+    projects.shift();
+    return;
+  }
   $("projectDialog").close();
   renderProjects();
   openProject(project.id);
@@ -101,24 +189,33 @@ function openProject(id) {
   activeProjectId = id;
   $("detailTitle").textContent = project.name;
   $("detailDate").textContent = "تاريخ الإنشاء: " + new Date(project.createdAt).toLocaleString("ar");
+  $("projectRequirements").value = project.requirements || "";
+  $("requirementsStatus").textContent = "آخر محتوى محفوظ محلياً";
   showView("project");
 }
 
 function saveRequirements() {
   const project = projects.find((item) => item.id === activeProjectId);
   if (!project) return;
+  const previous = project.requirements || "";
   project.requirements = $("projectRequirements").value.slice(0, 100000);
   if (saveProjects()) {
     $("requirementsStatus").textContent = "تم الحفظ · " + new Date().toLocaleTimeString("ar");
     notify("تم حفظ متطلبات المشروع");
+  } else {
+    project.requirements = previous;
   }
 }
 
 function deleteProject() {
   const project = projects.find((item) => item.id === activeProjectId);
   if (!project || !confirm("هل تريد حذف مشروع " + project.name + " من هذا المتصفح؟ لا يمكن التراجع عن هذا الإجراء.")) return;
+  const previous = projects;
   projects = projects.filter((item) => item.id !== activeProjectId);
-  saveProjects();
+  if (!saveProjects()) {
+    projects = previous;
+    return;
+  }
   activeProjectId = null;
   renderProjects();
   showView("projects");
@@ -138,7 +235,7 @@ function openSidebar() {
 function submitPrompt() {
   const value = $("promptInput").value.trim();
   if (!value) return;
-  notify("واجهة الذكاء الاصطناعي جاهزة شكلياً — يلزم إعداد اتصال آمن بالمزوّد لتفعيل التوليد");
+  notify("لم يتم ربط الذكاء الاصطناعي بعد. لم يُرسل نصك إلى أي خدمة.");
   $("promptInput").value = "";
 }
 
@@ -163,7 +260,6 @@ $("promptInput").addEventListener("keydown", (event) => {
   }
 });
 $("languageToggle").addEventListener("click", () => notify("واجهة اللغة الإنجليزية قيد الإعداد"));
-$("emptyCreate")?.addEventListener("click", openProjectDialog);
 document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => showView(item.dataset.view)));
 document.querySelectorAll("[data-prompt]").forEach((button) => button.addEventListener("click", () => {
   $("promptInput").value = button.dataset.prompt;
