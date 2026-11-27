@@ -184,6 +184,11 @@ function createProject(event) {
 }
 
 function openProject(id) {
+  if (typeof requirementsSaveTimer !== "undefined" && requirementsSaveTimer) {
+    clearTimeout(requirementsSaveTimer);
+    requirementsSaveTimer = null;
+    saveRequirements();
+  }
   const project = projects.find((item) => item.id === id);
   if (!project) return;
   activeProjectId = id;
