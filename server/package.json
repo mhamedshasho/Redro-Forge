@@ -11,7 +11,8 @@
     "license:keys": "node issue-license-keys.mjs",
     "license:issue": "node --env-file=.env issue-license.mjs",
     "ocr:download": "node download-ocr-data.mjs",
-    "bootstrap": "npm install && node setup.mjs"
+    "bootstrap": "npm install && node setup.mjs",
+    "setup:licensee": "node setup-licensee.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.80",
