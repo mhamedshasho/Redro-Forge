@@ -386,6 +386,7 @@ function setConverterStatus(message, error = false) {
 
 function converterTargets(file) {
   const ext = fileExtension(file.name);
+  if (ext === "pdf" || file.type === "application/pdf") return ["docx", "txt"];
   if (imageExtensions.includes(ext) || file.type.startsWith("image/")) return ["png", "jpg", "webp"].filter((x) => x !== (ext === "jpeg" ? "jpg" : ext));
   if (textExtensions.includes(ext)) {
     if (ext === "json") return ["txt", "csv", "html"];
