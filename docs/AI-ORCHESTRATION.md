@@ -1,0 +1,46 @@
+# REDRO FORGE AI Orchestration
+
+## Goal
+
+One personal AI workspace that can coordinate multiple free-tier hosted APIs and an optional local model. No Cloudflare, Supabase, hosted database, or paid infrastructure is part of this design.
+
+## Execution model
+
+1. The user submits one task to REDRO FORGE.
+2. The local bridge sends the same task to each configured provider in parallel, within a strict concurrency limit.
+3. Failed or rate-limited providers are isolated; successful answers remain available.
+4. A selected successful provider acts as lead reviewer and synthesizes the independent responses.
+5. If synthesis fails, the interface can still present the independent responses.
+6. No provider is treated as authoritative. The result should be checked and tested.
+
+## Initial provider adapters
+
+- Google Gemini API
+- Groq API
+- OpenRouter API
+- Cerebras API
+- Ollama local runtime
+
+These adapters are configurable. Free-tier eligibility, quotas, model identifiers, and availability may change without notice. A provider is active only when its key/configuration is present.
+
+## Why the local bridge exists
+
+A static PWA cannot safely protect third-party API keys. The local Node.js bridge keeps provider credentials in a local .env file and makes provider requests from the user's own machine. It binds to loopback by default and exposes only a small authenticated API to the PWA.
+
+## Explicit non-goals
+
+- No Cloudflare Workers.
+- No Supabase database or authentication.
+- No paid hosted backend.
+- No public multi-user service.
+- No hidden storage of prompts or responses.
+- No promise of unlimited free AI usage.
+
+## Next engineering steps
+
+- Connect the PWA composer to the local bridge and show provider status.
+- Add a session-only access-token field.
+- Add task routing profiles (coding, debugging, planning, review) without silently sending sensitive content.
+- Add structured project file operations with explicit user approval for destructive changes.
+- Add test execution in an isolated local workspace.
+- Add optional local Ollama model discovery and health checks.
