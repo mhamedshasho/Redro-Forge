@@ -234,6 +234,7 @@ function openSidebar() {
 
 const LOCAL_AI_URL = "http://127.0.0.1:8787";
 let localAiToken = sessionStorage.getItem("redro-forge-local-token") || "";
+let localAiLicense = localStorage.getItem("redro-forge-license") || "";
 let sendingPrompt = false;
 
 function setAiStatus(online, label) {
@@ -306,7 +307,7 @@ async function submitPrompt() {
   try {
     const response = await fetch(LOCAL_AI_URL + "/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + localAiToken },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + localAiToken, "X-Forge-License": localAiLicense },
       body: JSON.stringify({ prompt: value })
     });
     const data = await response.json().catch(() => ({}));
@@ -330,32 +331,42 @@ async function submitPrompt() {
   }
 }
 
+async function activateLocalLicense(token, license) {
+  const health = await fetch(LOCAL_AI_URL + "/api/health", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+  if (!health.ok) throw new Error("خادم REDRO المحلي غير متصل");
+  const healthData = await health.json();
+  if (!healthData.authorized) throw new Error("رمز الوصول المحلي غير صحيح");
+  if (!healthData.licensingConfigured) throw new Error("لم يتم إعداد مفتاح التحقق من التراخيص على الخادم.");
+  const verify = await fetch(LOCAL_AI_URL + "/api/license/verify", {
+    headers: { Authorization: "Bearer " + token, "X-Forge-License": license },
+    cache: "no-store"
+  });
+  const result = await verify.json().catch(() => ({}));
+  if (!verify.ok || !result.valid) throw new Error(result.error || "مفتاح الترخيص غير صالح");
+  localAiToken = token;
+  localAiLicense = license;
+  sessionStorage.setItem("redro-forge-local-token", token);
+  localStorage.setItem("redro-forge-license", license);
+  $("licenseGate").classList.add("hidden");
+  setAiStatus(true, "LICENSE ACTIVE");
+  return { healthData, license: result.license };
+}
+
 async function testLocalAi() {
-  localAiToken = $("localAiToken").value.trim();
-  if (!localAiToken) {
-    notify("أدخل رمز الوصول المحلي");
+  const token = $("localAiToken").value.trim();
+  const license = $("settingsLicense").value.trim() || localAiLicense;
+  if (!token || !license) {
+    notify("أدخل رمز الوصول ومفتاح الترخيص");
     return;
   }
   try {
-    const response = await fetch(LOCAL_AI_URL + "/api/health", {
-      headers: { Authorization: "Bearer " + localAiToken },
-      cache: "no-store"
-    });
-    if (!response.ok) throw new Error("تعذّر الوصول إلى الخادم");
-    const data = await response.json();
-    if (!data.authorized) throw new Error("رمز الوصول غير صحيح");
-    sessionStorage.setItem("redro-forge-local-token", localAiToken);
-    $("providerStatus").textContent = data.providers?.length
-      ? "متصل. المزوّدات: " + data.providers.map((provider) => provider.label).join(", ")
-      : "الخادم متصل، لكن لا توجد مزوّدات مفعّلة.";
-    setAiStatus(true, "LOCAL AI READY");
+    const result = await activateLocalLicense(token, license);
+    $("providerStatus").textContent = "الترخيص صالح لـ " + result.license.licensee + ". المزوّدات: " + (result.healthData.providers || []).map((provider) => provider.label).join(", ");
     $("aiSettingsDialog").close();
-    notify("تم الاتصال بالمساعد المحلي");
+    notify("تم تفعيل REDRO FORGE");
   } catch (error) {
-    localAiToken = "";
-    sessionStorage.removeItem("redro-forge-local-token");
     $("providerStatus").textContent = error.message;
-    setAiStatus(false, "AI OFFLINE");
+    setAiStatus(false, "LICENSE REQUIRED");
   }
 }
 
@@ -531,7 +542,24 @@ async function runFileConversion() {
   setConverterStatus("جارٍ تحويل الملف...");
   try {
     const ext = fileExtension(file.name);
-    const blob = imageExtensions.includes(ext) || file.type.startsWith("image/") ? await convertImageFile(file, target) : await convertTextFile(file, target);
+    let blob;
+    if (ext === "pdf" || file.type === "application/pdf") {
+      if (!localAiToken || !localAiLicense) throw new Error("فعّل ترخيص REDRO FORGE أولاً من شاشة التفعيل.");
+      const response = await fetch(LOCAL_AI_URL + "/api/pdf/convert?format=" + encodeURIComponent(target) + "&ocr=auto&languages=ara%2Beng", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + localAiToken, "X-Forge-License": localAiLicense, "Content-Type": "application/pdf" },
+        body: file
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || "تعذّر تحويل PDF");
+      }
+      blob = await response.blob();
+      const ocrPages = Number(response.headers.get("X-Forge-OCR-Pages") || 0);
+      setConverterStatus("اكتمل استخراج النص. الصفحات: " + (response.headers.get("X-Forge-Pages") || "?") + " · صفحات OCR: " + ocrPages + ". الناتج نص قابل للتحرير وليس صور صفحات.");
+    } else {
+      blob = imageExtensions.includes(ext) || file.type.startsWith("image/") ? await convertImageFile(file, target) : await convertTextFile(file, target);
+    }
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -540,7 +568,7 @@ async function runFileConversion() {
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    setConverterStatus("اكتمل التحويل. تم تنزيل الملف بصيغة " + target.toUpperCase() + ".");
+    if (ext !== "pdf") setConverterStatus("اكتمل التحويل. تم تنزيل الملف بصيغة " + target.toUpperCase() + ".");
     notify("تم تحويل الملف بنجاح");
   } catch (error) {
     setConverterStatus(error.message || "تعذّر تحويل الملف.", true);
@@ -571,7 +599,7 @@ $("promptInput").addEventListener("keydown", (event) => {
 });
 $("languageToggle").addEventListener("click", () => notify("واجهة اللغة الإنجليزية قيد الإعداد"));
 $("localAiSettings").addEventListener("click", async () => {
-  $("localAiToken").value = localAiToken;
+  $("localAiToken").value = localAiToken;\n  $("settingsLicense").value = localAiLicense;
   $("aiSettingsDialog").showModal();
   await checkLocalAi();
 });
