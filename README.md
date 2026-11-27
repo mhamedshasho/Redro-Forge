@@ -29,12 +29,12 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 - Export one project or all projects as JSON.
 - Import project files or a complete JSON backup.
 - Project data persists in the current browser using localStorage.
-- Chat composer connects to the local multi-provider AI bridge when configured.
+- Chat composer connects to the local multi-provider AI bridge when configured.\n- Syrian Arabic response style, browser speech-to-text, spoken answers, voice-output toggle, and immediate stop control.\n- Prompts are kept locally while provider quotas are exhausted and automatically retried; they resume when the PWA is reopened.
 - Offline image/text conversion plus local PDF-to-editable-DOCX/TXT conversion with text extraction and Arabic/English OCR for scanned pages. PDF conversion runs on the local Node service.
 
 ## Local multi-provider AI bridge
 
-A dependency-free Node.js bridge is available in the server folder. It can coordinate Gemini, Groq, OpenRouter, Cerebras, and an optional local Ollama model. Configured providers answer in parallel, and a lead provider synthesizes successful answers. Hosted adapters are pinned to no-cost routes: Gemini 2.5 Flash free tier, Groq developer free tier, OpenRouter free-model routing, and Cerebras developer free tier; Ollama is local. No paid model selector is included. These plans are not unlimited or guaranteed forever. Free quotas, model eligibility, signup rules, and availability can change. Configure provider accounts with billing disabled if you require a hard no-charge boundary; this app cannot override third-party billing settings.
+A local Node.js bridge is available in the server folder. It coordinates Gemini, Groq, OpenRouter, Cerebras, and an optional local Ollama model. It prioritizes Ollama when enabled, queries providers in small parallel batches, aims for two successful independent answers, and uses Ollama for synthesis when available to conserve hosted API quota. Provider quota failures trigger cooldowns and saved prompts are retried automatically; pending prompts are resumed when the PWA is reopened. Hosted adapters are pinned to no-cost routes: Gemini 2.5 Flash free tier, Groq developer free tier, OpenRouter free-model routing, and Cerebras developer free tier; Ollama is local. No paid model selector is included. These plans are not unlimited or guaranteed forever. Free quotas, model eligibility, signup rules, and availability can change. Configure provider accounts with billing disabled if you require a hard no-charge boundary; this app cannot override third-party billing settings.
 
 The bridge runs on the user's own computer, binds to 127.0.0.1 by default, and keeps provider keys in a local server/.env file. The PWA connects using a session-only local access token. No Cloudflare, Supabase, hosted database, or paid backend is used.
 
@@ -55,7 +55,7 @@ Run `npm run bootstrap` in the `server` folder for the owner setup. Licensees us
 - JSON backups are manual; keep copies somewhere safe.
 - PDF conversion currently supports PDF to DOCX/TXT only. DOCX/XLSX/PPTX input conversion and archive conversion are not implemented.
 - The service worker caches the application shell; it does not provide cloud backup.
-- GitHub Pages has not been enabled or deployed by this commit.
+- GitHub Pages has not been enabled or deployed by this commit. The static PWA can be hosted on Pages; the local AI bridge still needs to run on the user’s computer.
 
 ## Development principles
 
