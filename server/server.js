@@ -50,7 +50,14 @@ function allowedRate(req) {
   return true;
 }
 
-async function readBuffer(req, maxBytes = 50 * 1024 * 1024) {\n  const chunks = [];\n  let size = 0;\n  for await (const chunk of req) { size += chunk.length; if (size > maxBytes) throw new Error("REQUEST_TOO_LARGE"); chunks.push(chunk); }\n  return Buffer.concat(chunks);\n}\n\nasync function readJson(req) {
+async function readBuffer(req, maxBytes = 50 * 1024 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) { size += chunk.length; if (size > maxBytes) throw new Error("REQUEST_TOO_LARGE"); chunks.push(chunk); }
+  return Buffer.concat(chunks);
+}
+
+async function readJson(req) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
