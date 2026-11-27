@@ -448,15 +448,12 @@ function toggleVoiceInput() {
   speechRecognition.continuous = false;
   speechRecognition.interimResults = true;
   speechRecognition.onstart = () => { voiceInputActive = true; updateVoiceButtons(); };
+  let voiceBaseText = "";
+  speechRecognition.onstart = () => { voiceBaseText = $("promptInput").value.trim(); voiceInputActive = true; updateVoiceButtons(); };
   speechRecognition.onresult = (event) => {
-    let finalText = "";
-    let interimText = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const phrase = event.results[i][0].transcript;
-      if (event.results[i].isFinal) finalText += phrase;
-      else interimText += phrase;
-    }
-    $("promptInput").value = ($("promptInput").value.replace(/\s+$/, "") + " " + (finalText || interimText)).trim();
+    let transcript = "";
+    for (let i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript + " ";
+    $("promptInput").value = [voiceBaseText, transcript.trim()].filter(Boolean).join(" ");
   };
   speechRecognition.onerror = (event) => notify(event.error === "not-allowed" ? "اسمح باستخدام الميكروفون للإملاء الصوتي." : "تعذّر تشغيل الإملاء الصوتي.");
   speechRecognition.onend = () => { voiceInputActive = false; updateVoiceButtons(); $("promptInput").focus(); };
