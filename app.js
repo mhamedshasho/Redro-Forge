@@ -86,7 +86,7 @@ function createProject(event) {
   event.preventDefault();
   const name = $("projectName").value.trim();
   if (!name) return;
-  const project = { id: crypto.randomUUID(), name, createdAt: new Date().toISOString() };
+  const project = { id: crypto.randomUUID(), name, createdAt: new Date().toISOString(), requirements: "" };
   projects.unshift(project);
   saveProjects();
   $("projectDialog").close();
@@ -102,6 +102,16 @@ function openProject(id) {
   $("detailTitle").textContent = project.name;
   $("detailDate").textContent = "تاريخ الإنشاء: " + new Date(project.createdAt).toLocaleString("ar");
   showView("project");
+}
+
+function saveRequirements() {
+  const project = projects.find((item) => item.id === activeProjectId);
+  if (!project) return;
+  project.requirements = $("projectRequirements").value.slice(0, 100000);
+  if (saveProjects()) {
+    $("requirementsStatus").textContent = "تم الحفظ · " + new Date().toLocaleTimeString("ar");
+    notify("تم حفظ متطلبات المشروع");
+  }
 }
 
 function deleteProject() {
@@ -136,6 +146,11 @@ $("newProject").addEventListener("click", openProjectDialog);
 $("newProjectAlt").addEventListener("click", openProjectDialog);
 $("projectForm").addEventListener("submit", createProject);
 $("deleteProject").addEventListener("click", deleteProject);
+$("saveRequirements").addEventListener("click", saveRequirements);
+$("exportProject").addEventListener("click", exportCurrentProject);
+$("exportAll").addEventListener("click", exportAllProjects);
+$("importAll").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", (event) => importProjects(event.target.files[0]));
 $("backProjects").addEventListener("click", () => showView("projects"));
 $("openSidebar").addEventListener("click", openSidebar);
 $("closeSidebar").addEventListener("click", closeSidebar);
