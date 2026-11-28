@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFile, writeFile } from "node:fs/promises";
 import { PROVIDER_CATALOG, buildProviderConfig } from "./provider-catalog.js";
+import { buildApplication } from "./build-engine.js";
 import { randomUUID } from "node:crypto";
 import { verifyLicenseToken } from "./license.js";
 
@@ -365,6 +366,34 @@ const server = http.createServer(async (req, res) => {
       return res.end(converted.buffer);
     } catch (error) {
       return send(res, error.message === "REQUEST_TOO_LARGE" ? 413 : 422, { error: String(error.message || "PDF conversion failed").slice(0, 400) });
+    }
+  }
+  if (url.pathname === "/api/build" && req.method === "POST") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    if (!allowedRate(req)) return send(res, 429, { error: "Local request limit reached. Try again in one minute." });
+    try {
+      const body = await readJson(req);
+      const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+      if (!prompt || prompt.length > 30000) return send(res, 400, { error: "Prompt must contain 1–30000 characters." });
+      const active = enabledProviders().filter((provider) => (providerCooldowns.get(provider.id) || 0) <= Date.now());
+      if (!active.length) return send(res, 503, { error: "لا يوجد مزوّد AI متاح حالياً. أضف مفاتيح API أو انتظر انتهاء التهدئة." });
+      const name = String(body.projectName || "REDRO-FORGE-APP").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "REDRO-FORGE-APP";
+      const result = await buildApplication({ prompt, projectName: name, providers: active, askProvider });
+      res.writeHead(200, {
+        "Content-Type": "application/zip",
+        "Content-Length": result.archive.length,
+        "Content-Disposition": "attachment; filename=" + name + ".zip",
+        "Cache-Control": "no-store",
+        "X-Forge-Build-Lead": result.lead,
+        "X-Forge-Build-Files": String(result.files.length),
+        "X-Forge-Build-Reviewers": String(result.reviewers.length),
+        "X-Forge-Build-Issues": String(result.issueCount)
+      });
+      return res.end(result.archive);
+    } catch (error) {
+      return send(res, 502, { error: String(error.message || "Application build failed").slice(0, 500) });
     }
   }
   if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
