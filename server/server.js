@@ -244,11 +244,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname !== "/api/chat" && url.pathname !== "/api/pdf/convert") return send(res, 404, { error: "Not found" });
   if (url.pathname === "/api/pdf/convert" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   if (url.pathname === "/api/chat" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
-  if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
   if (url.pathname === "/api/pdf/convert") {
-    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
-    if (!checked.valid) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
-    if (!checked.license.features.includes("pdf")) return send(res, 403, { error: "This license does not include PDF conversion." });
     if (!allowedRate(req)) return send(res, 429, { error: "Local request limit reached. Try again in one minute." });
     try {
       const format = url.searchParams.get("format") || "docx";
@@ -270,6 +266,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, error.message === "REQUEST_TOO_LARGE" ? 413 : 422, { error: String(error.message || "PDF conversion failed").slice(0, 400) });
     }
   }
+  if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
   const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
   if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
   if (!allowedRate(req)) return send(res, 429, { error: "Local request limit reached. Try again in one minute." });
