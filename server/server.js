@@ -290,14 +290,18 @@ const server = http.createServer(async (req, res) => {
       const values = {};
       if (item.id === "ollama") {
         values.OLLAMA_ENABLED = body.enabled === false ? "false" : "true";
-        if (typeof body.baseUrl === "string" && body.baseUrl.trim()) values.OLLAMA_BASE_URL = body.baseUrl.trim();
+        if (typeof body.baseUrl === "string" && body.baseUrl.trim()) {
+          const localUrl = body.baseUrl.trim();
+          if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(localUrl)) return send(res, 400, { error: "Ollama must use a local localhost address." });
+          values.OLLAMA_BASE_URL = localUrl;
+        }
       } else {
         const apiKey = String(body.apiKey || "").trim();
         if (!apiKey || apiKey.length > 4096 || /[\r\n]/.test(apiKey)) return send(res, 400, { error: "Enter a valid API key." });
         values[item.env] = apiKey;
         if (body.providerId === "custom") {
           const endpoint = String(body.baseUrl || "").trim();
-          if (!/^https:\/\//i.test(endpoint) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\\d+)?\//i.test(endpoint)) return send(res, 400, { error: "Custom API URL must use HTTPS or localhost." });
+          if (!/^https:\/\//i.test(endpoint) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(endpoint)) return send(res, 400, { error: "Custom API URL must use HTTPS or localhost." });
           values.FORGE_CUSTOM_API_URL = endpoint;
         }
       }
