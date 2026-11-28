@@ -570,6 +570,7 @@ async function buildApplicationFromPrompt() {
     const lead = response.headers.get("X-Forge-Build-Lead") || "AI";
     const files = response.headers.get("X-Forge-Build-Files") || "?";
     const reviewers = response.headers.get("X-Forge-Build-Reviewers") || "0";
+    const reviewAttempts = response.headers.get("X-Forge-Build-ReviewAttempts") || reviewers;
     const issues = response.headers.get("X-Forge-Build-Issues") || "0";
     const project = { id: createId(), name: projectName, createdAt: new Date().toISOString(), requirements: "متطلبات البناء:\\n" + prompt + "\\n\\nملف البناء: " + link.download + "\\nالمولّد الرئيسي: " + lead + "\\nعدد الملفات: " + files };
     projects.unshift(project);
