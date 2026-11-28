@@ -529,6 +529,64 @@ async function submitPrompt(promptOverride = null, resumed = false) {
     $("sendPrompt").textContent = "↑";
   }
 }
+async function buildApplicationFromPrompt() {
+  const prompt = $("promptInput").value.trim();
+  if (!prompt || sendingPrompt) return;
+  if (!localAiToken || !localAiLicense) {
+    $("aiSettingsDialog").showModal();
+    $("providerStatus").textContent = "فعّل المحرك المحلي والترخيص أولاً، ثم اربط مزوّد AI واحداً على الأقل.";
+    return;
+  }
+  sendingPrompt = true;
+  $("buildProject").disabled = true;
+  $("sendPrompt").disabled = true;
+  const projectName = prompt.replace(/\\s+/g, " ").split(/[.!؟?\\n]/)[0].slice(0, 48) || "REDRO-FORGE-APP";
+  $("promptInput").value = "";
+  addChatMessage("user", "بناء تطبيق: " + prompt);
+  const pending = document.createElement("article");
+  pending.className = "chat-message assistant pending";
+  pending.textContent = "جارٍ توزيع المهمة على مزوّد الذكاء الرئيسي، ثم مراجعة الكود من بقية المزوّدات وإصلاح الملاحظات...";
+  $("chatOutput").append(pending);
+  try {
+    const response = await fetch(LOCAL_AI_URL + "/api/build", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + localAiToken, "X-Forge-License": localAiLicense },
+      body: JSON.stringify({ prompt, projectName })
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || "فشل بناء التطبيق");
+    }
+    const archive = await response.blob();
+    const url = URL.createObjectURL(archive);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = response.headers.get("Content-Disposition")?.match(/filename=([^;]+)/i)?.[1] || "redro-forge-app.zip";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    const lead = response.headers.get("X-Forge-Build-Lead") || "AI";
+    const files = response.headers.get("X-Forge-Build-Files") || "?";
+    const reviewers = response.headers.get("X-Forge-Build-Reviewers") || "0";
+    const issues = response.headers.get("X-Forge-Build-Issues") || "0";
+    const project = { id: createId(), name: projectName, createdAt: new Date().toISOString(), requirements: "متطلبات البناء:\\n" + prompt + "\\n\\nملف البناء: " + link.download + "\\nالمولّد الرئيسي: " + lead + "\\nعدد الملفات: " + files };
+    projects.unshift(project);
+    saveProjects();
+    renderProjects();
+    pending.remove();
+    addChatMessage("assistant", "اكتمل بناء ملفات التطبيق وتنزيلها.\\n\\nعدد الملفات: " + files + "\\nالمولّد الرئيسي: " + lead + "\\nالمراجعون المستقلون: " + reviewers + "\\nالملاحظات المكتشفة: " + issues + "\\n\\nافتح ملف ZIP واستخرج المشروع، ثم راجع README قبل التشغيل. البناء الآلي لا يغني عن اختبار التطبيق على جهازك.");
+    notify("تم بناء التطبيق وتنزيل ملفات المصدر");
+  } catch (error) {
+    pending.remove();
+    addChatMessage("assistant", "تعذّر بناء التطبيق: " + error.message);
+  } finally {
+    sendingPrompt = false;
+    $("buildProject").disabled = false;
+    $("sendPrompt").disabled = false;
+  }
+}
+
 function resumePendingPrompt() {
   if (sendingPrompt || !localAiToken || !localAiLicense) return;
   try {
@@ -942,6 +1000,7 @@ $("openSidebar").addEventListener("click", openSidebar);
 $("closeSidebar").addEventListener("click", closeSidebar);
 $("scrim").addEventListener("click", closeSidebar);
 $("sendPrompt").addEventListener("click", () => submitPrompt());
+$("buildProject").addEventListener("click", buildApplicationFromPrompt);
 $("voiceInput").addEventListener("click", toggleVoiceInput);
 $("voiceOutput").addEventListener("click", toggleVoiceOutput);
 $("voiceStop").addEventListener("click", stopVoice);
