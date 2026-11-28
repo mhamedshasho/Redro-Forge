@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, access } from "node:fs/promises";
+import { mkdir, access, writeFile } from "node:fs/promises";
 import { createCanvas } from "@napi-rs/canvas";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { createWorker } from "tesseract.js";
@@ -14,9 +14,17 @@ async function getOcrWorker(languages) {
   if (!workerPromise) {
     workerPromise = (async () => {
       await mkdir(tessdata, { recursive: true });
-      const languageFiles = languages.split("+").map((lang) => path.join(tessdata, lang + ".traineddata.gz"));
-      for (const file of languageFiles) {
-        try { await access(file); } catch { throw new Error("OCR language data is missing. Run npm run ocr:download first."); }
+      const requestedLanguages = [...new Set(String(languages).split("+"))];
+      if (!requestedLanguages.length || requestedLanguages.some((lang) => !["ara", "eng"].includes(lang))) throw new Error("Only Arabic and English OCR are supported.");
+      const languageFiles = requestedLanguages.map((lang) => ({ lang, file: path.join(tessdata, lang + ".traineddata.gz") }));
+      for (const item of languageFiles) {
+        try { await access(item.file); }
+        catch {
+          const url = "https://github.com/tesseract-ocr/tessdata_fast/raw/refs/heads/main/" + item.lang + ".traineddata.gz";
+          const response = await fetch(url);
+          if (!response.ok) throw new Error("تعذّر تجهيز ملفات OCR تلقائياً. تحقق من اتصال الإنترنت وحاول مجدداً.");
+          await writeFile(item.file, Buffer.from(await response.arrayBuffer()));
+        }
       }
       const worker = await createWorker(languages, 1, {
         langPath: tessdata,
