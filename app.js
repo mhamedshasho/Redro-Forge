@@ -663,6 +663,7 @@ function updateProviderFields() {
   const local = id === "ollama";
   const custom = id === "custom";
   $("providerApiKey").hidden = local;
+  $("providerApiKeyLabel").hidden = local;
   $("providerBaseUrl").hidden = !(local || custom);
   $("providerBaseUrlLabel").hidden = !(local || custom);
   $("providerApiKey").placeholder = local ? "لا يحتاج مفتاحاً" : "الصق مفتاح API هنا";
