@@ -322,7 +322,8 @@ function openSidebar() {
 }
 
 const LOCAL_AI_URL = "http://127.0.0.1:8787";
-let localAiToken = localStorage.getItem("redro-forge-local-token") || "";
+let localAiToken = localStorage.getItem("redro-forge-local-token") || sessionStorage.getItem("redro-forge-local-token") || "";
+if (localAiToken) localStorage.setItem("redro-forge-local-token", localAiToken);
 let localAiLicense = localStorage.getItem("redro-forge-license") || "";
 let sendingPrompt = false;
 
