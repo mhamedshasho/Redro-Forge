@@ -840,7 +840,10 @@ async function runFileConversion() {
     if (ext !== "pdf") setConverterStatus("اكتمل التحويل. تم تنزيل الملف بصيغة " + target.toUpperCase() + ".");
     notify("تم تحويل الملف بنجاح");
   } catch (error) {
-    setConverterStatus(error.message || "تعذّر تحويل الملف.", true);
+    const message = (file && (fileExtension(file.name) === "pdf" || file.type === "application/pdf") && (error instanceof TypeError || /failed to fetch|networkerror/i.test(error.message)))
+      ? "محرك تحويل PDF المحلي غير متصل. شغّل خدمة REDRO المحلية ثم أعد المحاولة. لا تحتاج إلى ترخيص أو رمز وصول."
+      : error.message || "تعذّر تحويل الملف.";
+    setConverterStatus(message, true);
   } finally {
     $("runConversion").disabled = false;
   }
