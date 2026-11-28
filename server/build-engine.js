@@ -46,10 +46,26 @@ function promptForBuild(prompt, projectName) {
 }
 
 export async function buildApplication({ prompt, projectName, providers, askProvider }) {
-  const lead = providers.find((item) => item.kind === "ollama") || providers.find((item) => ["gemini", "openai", "anthropic"].includes(item.kind)) || providers[0];
-  if (!lead) throw new Error("No AI provider is currently configured.");
-  const raw = await askProvider(lead, promptForBuild(prompt, projectName), "You are a senior software engineer. Return only strict JSON source files. Never return a plan instead of code.");
-  let files = normalizeFiles(parseJsonObject(raw));
+  const orderedLeads = [
+    ...providers.filter((item) => item.kind === "ollama"),
+    ...providers.filter((item) => ["openai", "gemini", "anthropic"].includes(item.kind)),
+    ...providers.filter((item) => item.kind !== "ollama" && !["openai", "gemini", "anthropic"].includes(item.kind))
+  ];
+  if (!orderedLeads.length) throw new Error("No AI provider is currently configured.");
+  let lead = null;
+  let files = null;
+  const leadFailures = [];
+  for (const candidate of orderedLeads) {
+    try {
+      const raw = await askProvider(candidate, promptForBuild(prompt, projectName), "You are a senior software engineer. Return only strict JSON source files. Never return a plan instead of code.");
+      files = normalizeFiles(parseJsonObject(raw));
+      lead = candidate;
+      break;
+    } catch (error) {
+      leadFailures.push(candidate.id + ": " + String(error.message || "Invalid code response").slice(0, 180));
+    }
+  }
+  if (!lead || !files) throw new Error("All configured providers failed to generate a valid source project. " + leadFailures.join(" | "));
   const reviewers = providers.filter((item) => item.id !== lead.id);
   const reviewResults = [];
   for (let offset = 0; offset < reviewers.length; offset += 4) {
