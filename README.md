@@ -30,6 +30,8 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 - Import project files or a complete JSON backup.
 - Project data persists in the current browser using localStorage.
 - Built-in offline project planner: accepts a project idea, creates a structured Arabic project brief, and saves it without a computer, API key, account, or server.
+- Project-type-aware standalone HTML prototype generation for inventory, booking, finance, shop, tasks, education, chat/contact lists, portfolio pages, and generic apps.
+- Generated prototypes include structured type-specific fields, local records, create/edit/delete, search, completion status, JSON export/import, and legacy local-data migration.
 - Optional chat connection to the local multi-provider AI bridge when separately configured; it is not required for the offline planner.
 - Syrian Arabic response style, browser speech-to-text, spoken answers, voice-output toggle, and immediate stop control.
 - Prompts are kept locally while provider quotas are exhausted and automatically retried; they resume when the PWA is reopened.
@@ -52,7 +54,7 @@ Run `npm run bootstrap` in the `server` folder for the owner setup. Licensees us
 ## Important limitations
 
 - The offline planner and downloadable single-file prototype generator run directly in the browser without a computer, API key, account, or local server. Generated prototypes use browser localStorage on the device where they are opened.
-- Full natural-language AI code generation, automated test execution, cloud builds, APK generation, and cross-device sync are not implemented yet.
+- Full natural-language AI code generation, automated test execution, cloud builds, APK generation, and cross-device sync are not implemented yet. The offline prototype is a functional starter data manager, not a complete domain-specific production system.
 - The optional multi-provider AI bridge still runs at `http://127.0.0.1:8787` and requires a separately configured computer. It is not required for the phone-first offline workflow. The local license system protects the local AI and PDF service endpoints; it is not DRM that can prevent someone from modifying publicly visible client source.
 - Project metadata and requirements are stored in this browser only. They are not encrypted and are unsuitable for secrets or sensitive data.
 - Offline licenses cannot be remotely revoked after distribution. To invalidate previously issued licenses, the owner must rotate the signing key and issue new licenses.
