@@ -151,7 +151,7 @@ async function askProvider(provider, prompt, system) {
     headers["HTTP-Referer"] = "https://mhamedshasho.github.io";
     headers["X-Title"] = "REDRO FORGE Personal";
   }
-  const endpoint = provider.id === "custom" && !/\\/chat\\/completions$/.test(provider.url) ? provider.url + "/chat/completions" : provider.url;
+  const endpoint = provider.id === "custom" && !/\/chat\/completions$/.test(provider.url) ? provider.url + "/chat/completions" : provider.url;
   const data = await fetchJson(endpoint, {
     method: "POST",
     headers,
@@ -296,7 +296,7 @@ const server = http.createServer(async (req, res) => {
         values[item.env] = apiKey;
         if (body.providerId === "custom") {
           const endpoint = String(body.baseUrl || "").trim();
-          if (!/^https:\/\//i.test(endpoint) && !/^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\//i.test(endpoint)) return send(res, 400, { error: "Custom API URL must use HTTPS or localhost." });
+          if (!/^https:\/\//i.test(endpoint) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\\d+)?\//i.test(endpoint)) return send(res, 400, { error: "Custom API URL must use HTTPS or localhost." });
           values.FORGE_CUSTOM_API_URL = endpoint;
         }
       }
