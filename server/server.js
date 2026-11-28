@@ -268,6 +268,61 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/health") {
     return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token), licensingConfigured: Boolean(env.FORGE_LICENSE_PUBLIC_KEY) });
   }
+  if (url.pathname === "/api/providers" && req.method === "GET") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    return send(res, 200, { providers: PROVIDER_CATALOG.map((item) => {
+      const current = providers.find((provider) => provider.id === item.id);
+      return { id: item.id, label: item.label, configured: Boolean(current && (current.kind === "ollama" ? current.enabled : current.key)), model: current?.model || item.model, kind: item.kind };
+    }) });
+  }
+  if (url.pathname === "/api/providers/config" && req.method === "POST") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    try {
+      const body = await readJson(req);
+      const item = PROVIDER_CATALOG.find((entry) => entry.id === body.providerId);
+      if (!item) return send(res, 400, { error: "Unknown provider." });
+      const values = {};
+      if (item.id === "ollama") {
+        values.OLLAMA_ENABLED = body.enabled === false ? "false" : "true";
+        if (typeof body.baseUrl === "string" && body.baseUrl.trim()) values.OLLAMA_BASE_URL = body.baseUrl.trim();
+      } else {
+        const apiKey = String(body.apiKey || "").trim();
+        if (!apiKey || apiKey.length > 4096 || /[\r\n]/.test(apiKey)) return send(res, 400, { error: "Enter a valid API key." });
+        values[item.env] = apiKey;
+        if (body.providerId === "custom") {
+          const endpoint = String(body.baseUrl || "").trim();
+          if (!/^https:\/\//i.test(endpoint) && !/^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\//i.test(endpoint)) return send(res, 400, { error: "Custom API URL must use HTTPS or localhost." });
+          values.FORGE_CUSTOM_API_URL = endpoint;
+        }
+      }
+      if (typeof body.model === "string" && body.model.trim()) {
+        const model = body.model.trim();
+        if (model.length > 180 || /[\r\n]/.test(model)) return send(res, 400, { error: "Invalid model name." });
+        values["FORGE_MODEL_" + item.id.toUpperCase()] = model;
+        if (item.id === "ollama") values.OLLAMA_MODEL = model;
+        if (item.id === "custom") values.FORGE_CUSTOM_MODEL = model;
+      }
+      const envPath = path.join(serverDir, ".env");
+      let lines = [];
+      try { lines = (await readFile(envPath, "utf8")).split(/\r?\n/); } catch {}
+      for (const [key, value] of Object.entries(values)) {
+        const line = key + "=" + value;
+        const index = lines.findIndex((entry) => entry.startsWith(key + "="));
+        if (index >= 0) lines[index] = line;
+        else lines.push(line);
+        process.env[key] = value;
+      }
+      await writeFile(envPath, lines.filter(Boolean).join("\n") + "\n", { mode: 0o600 });
+      reloadProviders();
+      return send(res, 200, { ok: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })) });
+    } catch (error) {
+      return send(res, 400, { error: String(error.message || "Could not save provider settings").slice(0, 300) });
+    }
+  }
   if (req.method === "GET" && url.pathname === "/api/license/verify") {
     if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { valid: false, error: "Local access token required" });
     const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
