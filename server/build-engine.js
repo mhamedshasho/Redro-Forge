@@ -55,6 +55,7 @@ export async function buildApplication({ prompt, projectName, providers, askProv
   let lead = null;
   let files = null;
   const leadFailures = [];
+  const failedLeadIds = new Set();
   for (const candidate of orderedLeads) {
     try {
       const raw = await askProvider(candidate, promptForBuild(prompt, projectName), "You are a senior software engineer. Return only strict JSON source files. Never return a plan instead of code.");
@@ -62,11 +63,12 @@ export async function buildApplication({ prompt, projectName, providers, askProv
       lead = candidate;
       break;
     } catch (error) {
+      failedLeadIds.add(candidate.id);
       leadFailures.push(candidate.id + ": " + String(error.message || "Invalid code response").slice(0, 180));
     }
   }
   if (!lead || !files) throw new Error("All configured providers failed to generate a valid source project. " + leadFailures.join(" | "));
-  const reviewers = providers.filter((item) => item.id !== lead.id);
+  const reviewers = providers.filter((item) => item.id !== lead.id && !failedLeadIds.has(item.id));
   const reviewResults = [];
   for (let offset = 0; offset < reviewers.length; offset += 4) {
     const batch = reviewers.slice(offset, offset + 4);
