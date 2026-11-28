@@ -16,7 +16,7 @@ function normalizeFiles(value) {
   let total = 0;
   const seen = new Set();
   for (const item of source) {
-    const filePath = String(item?.path || "").replace(/\\\\/g, "/").replace(/^\/+/, "");
+    const filePath = String(item?.path || "").replace(/\\/g, "/").replace(/^\/+/, "");
     const content = typeof item?.content === "string" ? item.content : "";
     if (!filePath || filePath.length > 180 || filePath.split("/").some((part) => !part || part === "." || part === "..") || !/^[a-zA-Z0-9._/-]+$/.test(filePath)) continue;
     if (/^(\.env|\.git|node_modules|dist\/\.cache)(\/|$)/i.test(filePath) || /(^|\/)\.env($|\.)/i.test(filePath)) continue;
@@ -42,7 +42,7 @@ function promptForBuild(prompt, projectName) {
     "Keep each file complete. Escape JSON strings correctly. No markdown fences.",
     "Project name: " + projectName,
     "User requirements:\\n" + prompt
-  ].join("\\n\\n");
+  ].join("\n\n");
 }
 
 export async function buildApplication({ prompt, projectName, providers, askProvider }) {
@@ -51,21 +51,26 @@ export async function buildApplication({ prompt, projectName, providers, askProv
   const raw = await askProvider(lead, promptForBuild(prompt, projectName), "You are a senior software engineer. Return only strict JSON source files. Never return a plan instead of code.");
   let files = normalizeFiles(parseJsonObject(raw));
   const reviewers = providers.filter((item) => item.id !== lead.id);
-  const reviewResults = await Promise.all(reviewers.map(async (provider) => {
-    try {
-      const excerpt = files.map((file) => "FILE: " + file.path + "\\n" + file.content.slice(0, 10000)).join("\\n\\n");
-      const review = await askProvider(provider, "Review this generated application for critical bugs, missing required functionality, broken imports, security issues, and run failures. Return ONLY JSON: {\\"issues\\":[{\\"file\\":\\"path\\",\\"problem\\":\\"specific issue\\",\\"fix\\":\\"concrete correction\\"}]}. If no critical issues, return {\\"issues\\":[]} .\\n\\n" + excerpt, "You are an independent code reviewer. Be strict and report only actionable defects.");
-      const parsed = parseJsonObject(review);
-      return { provider: provider.id, issues: Array.isArray(parsed.issues) ? parsed.issues.slice(0, 12) : [] };
-    } catch (error) {
-      return { provider: provider.id, issues: [], error: String(error.message || "Review unavailable").slice(0, 180) };
-    }
-  }));
+  const reviewResults = [];
+  for (let offset = 0; offset < reviewers.length; offset += 4) {
+    const batch = reviewers.slice(offset, offset + 4);
+    const results = await Promise.all(batch.map(async (provider) => {
+      try {
+        const excerpt = files.map((file) => "FILE: " + file.path + "\\n" + file.content.slice(0, 10000)).join("\n\n");
+        const review = await askProvider(provider, "Review this generated application for critical bugs, missing required functionality, broken imports, security issues, and run failures. Return ONLY JSON: {\\"issues\\":[{\\"file\\":\\"path\\",\\"problem\\":\\"specific issue\\",\\"fix\\":\\"concrete correction\\"}]}. If no critical issues, return {\\"issues\\":[]} .\\n\\n" + excerpt, "You are an independent code reviewer. Be strict and report only actionable defects.");
+        const parsed = parseJsonObject(review);
+        return { provider: provider.id, issues: Array.isArray(parsed.issues) ? parsed.issues.slice(0, 12) : [] };
+      } catch (error) {
+        return { provider: provider.id, issues: [], error: String(error.message || "Review unavailable").slice(0, 180) };
+      }
+    }));
+    reviewResults.push(...results);
+  }
   const issues = reviewResults.flatMap((item) => item.issues.map((issue) => ({ ...issue, reviewer: item.provider }))).slice(0, 30);
   if (issues.length) {
-    const reviewBrief = issues.map((issue) => "[" + issue.reviewer + "] " + issue.file + ": " + issue.problem + " | Fix: " + issue.fix).join("\\n");
+    const reviewBrief = issues.map((issue) => "[" + issue.reviewer + "] " + issue.file + ": " + issue.problem + " | Fix: " + issue.fix).join("\n");
     try {
-      const fixed = await askProvider(lead, "Fix the listed issues in the generated project. Return the COMPLETE corrected file set as strict JSON {\\"files\\":[{\\"path\\":\\"...\\",\\"content\\":\\"...\\"}]}. Do not omit unchanged files.\\n\\nISSUES:\\n" + reviewBrief + "\\n\\nCURRENT FILES:\\n" + files.map((file) => "FILE: " + file.path + "\\n" + file.content).join("\\n\\n"), "You are the lead engineer. Return only complete corrected project files in strict JSON.");
+      const fixed = await askProvider(lead, "Fix the listed issues in the generated project. Return the COMPLETE corrected file set as strict JSON {\\"files\\":[{\\"path\\":\\"...\\",\\"content\\":\\"...\\"}]}. Do not omit unchanged files.\\n\\nISSUES:\\n" + reviewBrief + "\\n\\nCURRENT FILES:\\n" + files.map((file) => "FILE: " + file.path + "\\n" + file.content).join("\n\n"), "You are the lead engineer. Return only complete corrected project files in strict JSON.");
       files = normalizeFiles(parseJsonObject(fixed));
     } catch {}
   }
