@@ -7,7 +7,7 @@
     "node": ">=20.6.0"
   },
   "scripts": {
-    "start": "node --env-file=.env server.js",
+    "start": "node server.js",
     "license:keys": "node issue-license-keys.mjs",
     "license:issue": "node --env-file=.env issue-license.mjs",
     "ocr:download": "node download-ocr-data.mjs",
