@@ -574,8 +574,8 @@ async function buildApplicationFromPrompt() {
     const issues = response.headers.get("X-Forge-Build-Issues") || "0";
     const project = { id: createId(), name: projectName, createdAt: new Date().toISOString(), requirements: "متطلبات البناء:\\n" + prompt + "\\n\\nملف البناء: " + link.download + "\\nالمولّد الرئيسي: " + lead + "\\nعدد الملفات: " + files };
     projects.unshift(project);
-    saveProjects();
-    renderProjects();
+    if (!saveProjects()) projects.shift();
+    else renderProjects();
     pending.remove();
     addChatMessage("assistant", "اكتمل بناء ملفات التطبيق وتنزيلها.\\n\\nعدد الملفات: " + files + "\\nالمولّد الرئيسي: " + lead + "\\nالمراجعون المستقلون: " + reviewers + " / " + reviewAttempts + "\\nالملاحظات المكتشفة: " + issues + "\\n\\nافتح ملف ZIP واستخرج المشروع، ثم راجع README قبل التشغيل. البناء الآلي لا يغني عن اختبار التطبيق على جهازك.");
     notify("تم بناء التطبيق وتنزيل ملفات المصدر");
