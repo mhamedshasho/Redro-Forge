@@ -12,29 +12,16 @@ The hosted adapters are pinned in code to the free-tier model routes: Gemini 2.5
 
 ## Setup
 
-From the `server` folder, run:
+PDF conversion does not use a license, access token, API key, or `.env` file. For the local converter, install dependencies once from this folder and start the service:
 
 ```bash
-npm run bootstrap
-```
-
-The bootstrap command installs dependencies, creates a local Ed25519 signing keypair, creates the owner's perpetual `forge,pdf` license, downloads Arabic and English OCR language data, and creates `.env` with a random local access token. It asks for the owner's license name. It does not configure hosted AI providers; add optional free-tier API keys to `.env` or install Ollama for local inference.
-
-To issue a separate license for your uncle:
-
-```bash
-npm run license:issue -- --licensee="Uncle" --days=never --features=pdf
-```
-
-The resulting `license-*.txt` file is the license to share. Use `--features=forge,pdf` if that person should also use the personal AI builder. The signing private key stays in `license-private.pem`; never share it or commit it.
-
-The licensee installs the project, runs `npm install`, then runs `npm run setup:licensee -- --public-key=ISSUER_PUBLIC_KEY` using the `FORGE_LICENSE_PUBLIC_KEY` value from the owner’s `.env`. This configures the same verification key without giving away the private signing key. The licensee then starts the local server and enters their own local access token plus the license file they received.
-
-Start the local engine with:
-
-```bash
+npm install
 npm start
 ```
+
+The service starts with safe local defaults at `127.0.0.1:8787`. PDF text extraction works locally. If a scanned PDF needs OCR, Arabic and English language data are downloaded automatically on the first OCR request and cached locally; the first scanned-file conversion therefore needs an internet connection. Later OCR conversions can work offline.
+
+The optional AI chat bridge is separate. To use it, configure its access token, signed license, and one or more AI providers in `.env` using the advanced instructions below. None of that is required for PDF conversion.
 
 The server binds to `127.0.0.1` by default and accepts only configured browser origins. Do not change the host to `0.0.0.0` unless you understand and intentionally configure LAN exposure.
 
@@ -54,9 +41,9 @@ The server binds to `127.0.0.1` by default and accepts only configured browser o
 
 - Provider API keys stay in the local .env file and are sent only from this local server to the selected provider.
 - The browser talks to 127.0.0.1; provider keys are never sent to the browser.
-- /api/chat and /api/pdf/convert require both FORGE_ACCESS_TOKEN and a valid signed license.
+- /api/chat requires a local access token and a valid signed license. PDF conversion is intentionally separate and requires neither.
 - License signatures use Ed25519. The private signing key remains on the license issuer’s computer; the server stores only the public verification key.
-- A license includes the licensee name, features, issue date, and optional expiry. Features are `forge` and `pdf`.
+- AI licenses cover the `forge` feature; PDF conversion is not a licensed feature.
 - The local server has a request-size limit, a timeout, an origin allowlist, and a basic per-minute request limit.
 - Prompts are sent to every enabled provider. Do not include passwords, private keys, or sensitive personal information.
 - Free API providers are third parties. Their own privacy and retention policies apply.
@@ -67,7 +54,7 @@ The server binds to `127.0.0.1` by default and accepts only configured browser o
 - GET /api/health — provider availability metadata, no keys.
 - POST /api/chat — authenticated JSON body: { "prompt": "..." }.
 - GET /api/license/verify — validates the signed license in the `X-Forge-License` header.
-- POST /api/pdf/convert?format=docx|txt&ocr=auto — converts PDF text to editable DOCX or TXT. It uses embedded text when available and Arabic/English OCR on scanned pages. Upload the raw PDF as `application/pdf`; include `Authorization` and `X-Forge-License` headers.
+- POST /api/pdf/convert?format=docx|txt&ocr=auto — converts PDF text to editable DOCX or TXT. It uses embedded text when available and downloads Arabic/English OCR data automatically for scanned pages. Upload the raw PDF as `application/pdf`; no authorization or license headers are needed.
 
 This bridge is an early development component. Review the code and provider terms before using it with private project material.
 
