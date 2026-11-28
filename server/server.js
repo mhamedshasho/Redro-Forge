@@ -323,6 +323,20 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: String(error.message || "Could not save provider settings").slice(0, 300) });
     }
   }
+  if (url.pathname === "/api/providers/test" && req.method === "POST") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    try {
+      const body = await readJson(req);
+      const provider = enabledProviders().find((item) => item.id === body.providerId);
+      if (!provider) return send(res, 404, { error: "Provider is not configured." });
+      const answer = await askProvider(provider, "Reply with exactly: REDRO FORGE CONNECTION OK", "You are a connection test. Reply with the exact requested phrase.");
+      return send(res, 200, { ok: true, provider: provider.id, model: provider.model, answer: answer.slice(0, 120) });
+    } catch (error) {
+      return send(res, 502, { error: String(error.message || "Provider test failed").slice(0, 300) });
+    }
+  }
   if (req.method === "GET" && url.pathname === "/api/license/verify") {
     if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { valid: false, error: "Local access token required" });
     const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
