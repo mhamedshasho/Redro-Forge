@@ -122,7 +122,7 @@ async function askProvider(provider, prompt, system) {
       headers: { "Content-Type": "application/json", "x-api-key": provider.key, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({ model: provider.model, max_tokens: 8192, system: systemText, messages: [{ role: "user", content: prompt }] })
     });
-    const text = (data.content || []).filter((part) => part.type === "text").map((part) => part.text).join("\\n").trim();
+    const text = (data.content || []).filter((part) => part.type === "text").map((part) => part.text).join("\n").trim();
     if (!text) throw new Error("Empty response");
     return text;
   }
@@ -132,7 +132,7 @@ async function askProvider(provider, prompt, system) {
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + provider.key },
       body: JSON.stringify({ model: provider.model, max_tokens: 8192, messages: [{ role: "system", content: systemText }, { role: "user", content: prompt }] })
     });
-    const text = (data.message?.content || []).map((part) => part.text || "").join("\\n").trim();
+    const text = (data.message?.content || []).map((part) => part.text || "").join("\n").trim();
     if (!text) throw new Error("Empty response");
     return text;
   }
@@ -368,6 +368,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, error.message === "REQUEST_TOO_LARGE" ? 413 : 422, { error: String(error.message || "PDF conversion failed").slice(0, 400) });
     }
   }
+  if (url.pathname === "/api/build" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   if (url.pathname === "/api/build" && req.method === "POST") {
     if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
     const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
@@ -380,7 +381,17 @@ const server = http.createServer(async (req, res) => {
       const active = enabledProviders().filter((provider) => (providerCooldowns.get(provider.id) || 0) <= Date.now());
       if (!active.length) return send(res, 503, { error: "لا يوجد مزوّد AI متاح حالياً. أضف مفاتيح API أو انتظر انتهاء التهدئة." });
       const name = String(body.projectName || "REDRO-FORGE-APP").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "REDRO-FORGE-APP";
-      const result = await buildApplication({ prompt, projectName: name, providers: active, askProvider });
+      const buildAskProvider = async (provider, task, system) => {
+        try {
+          const answer = await askProvider(provider, task, system);
+          providerCooldowns.delete(provider.id);
+          return answer;
+        } catch (error) {
+          providerCooldowns.set(provider.id, Date.now() + providerCooldownMs(error));
+          throw error;
+        }
+      };
+      const result = await buildApplication({ prompt, projectName: name, providers: active, askProvider: buildAskProvider });
       res.writeHead(200, {
         "Content-Type": "application/zip",
         "Content-Length": result.archive.length,
