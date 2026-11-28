@@ -6,9 +6,9 @@ This is a personal local backend. It is not a hosted service and does not use Cl
 
 - Node.js 20.6 or newer
 - npm
-- At least one configured provider: Gemini API, Groq API, OpenRouter API, Cerebras API, or Ollama running locally.
+- At least one provider API key or Ollama running locally. Supported integrations include OpenAI, Anthropic, Gemini, Groq, OpenRouter, Cerebras, Mistral, DeepSeek, Together AI, Fireworks AI, SambaNova, NVIDIA NIM, Hugging Face, xAI, Perplexity, Cohere, Ollama, and custom OpenAI-compatible endpoints.
 
-The hosted adapters are pinned in code to the free-tier model routes: Gemini 2.5 Flash free tier, Groq developer free tier model, OpenRouter free router, and Cerebras developer free tier model. Ollama runs locally. No paid model selector or paid provider is included. Free quotas, account eligibility, and model availability can change. There is no way for a client application to guarantee that a third-party account will never charge if the account has billing enabled; use provider accounts without paid billing and monitor their usage pages. The bridge never attempts to bypass quotas.
+The provider registry supports major hosted AI APIs plus Ollama and any compatible custom endpoint. Each provider has an editable model name. Some providers offer free quotas or trial access, while others require billing; REDRO FORGE does not promise that every API is free or unlimited. Configure only providers whose terms and billing settings you accept. The router never bypasses provider quotas or billing limits.
 
 ## Setup
 
@@ -21,7 +21,7 @@ npm start
 
 The service starts with safe local defaults at `127.0.0.1:8787`. PDF text extraction works locally. If a scanned PDF needs OCR, Arabic and English language data are downloaded automatically on the first OCR request and cached locally; the first scanned-file conversion therefore needs an internet connection. Later OCR conversions can work offline.
 
-The optional AI chat bridge is separate. To use it, configure its access token, signed license, and one or more AI providers in `.env` using the advanced instructions below. None of that is required for PDF conversion.
+The optional AI bridge is separate from PDF conversion. Activate the local engine with its access token and signed Forge license, then open the gear icon in REDRO FORGE. Choose a provider, paste its API key, confirm the model name, and select **Save and test connection**. Keys are written only to the local `.env` file and are never returned to the browser. Add several providers to let the router query them together. Advanced manual configuration remains available below.
 
 The server binds to `127.0.0.1` by default and accepts only configured browser origins. Do not change the host to `0.0.0.0` unless you understand and intentionally configure LAN exposure.
 
@@ -41,7 +41,7 @@ The server binds to `127.0.0.1` by default and accepts only configured browser o
 
 - Provider API keys stay in the local .env file and are sent only from this local server to the selected provider.
 - The browser talks to 127.0.0.1; provider keys are never sent to the browser.
-- /api/chat requires a local access token and a valid signed license. PDF conversion is intentionally separate and requires neither.
+- /api/chat, /api/build, and provider management require a local access token and a valid signed license. PDF conversion is intentionally separate and requires neither.
 - License signatures use Ed25519. The private signing key remains on the license issuer’s computer; the server stores only the public verification key.
 - AI licenses cover the `forge` feature; PDF conversion is not a licensed feature.
 - The local server has a request-size limit, a timeout, an origin allowlist, and a basic per-minute request limit.
@@ -52,7 +52,11 @@ The server binds to `127.0.0.1` by default and accepts only configured browser o
 ## API
 
 - GET /api/health — provider availability metadata, no keys.
-- POST /api/chat — authenticated JSON body: { "prompt": "..." }.
+- POST /api/chat — all available configured providers are queried in bounded parallel batches and their responses are synthesized.
+- GET /api/providers — lists supported providers and configuration status without revealing keys.
+- POST /api/providers/config — stores a provider key, model, and optional custom endpoint in the local `.env` file.
+- POST /api/providers/test — sends a short test prompt to one selected provider.
+- POST /api/build — generates a multi-file application, has the other configured models review it, requests one repair pass, and returns a ZIP archive of the source files.
 - GET /api/license/verify — validates the signed license in the `X-Forge-License` header.
 - POST /api/pdf/convert?format=docx|txt&ocr=auto — converts PDF text to editable DOCX or TXT. It uses embedded text when available and downloads Arabic/English OCR data automatically for scanned pages. Upload the raw PDF as `application/pdf`; no authorization or license headers are needed.
 
