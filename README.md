@@ -31,7 +31,7 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 - Project data persists in the current browser using localStorage.
 - Built-in offline project planner: accepts a project idea, creates a structured Arabic project brief, and saves it without a computer, API key, account, or server.
 - Project-type-aware standalone HTML prototype generation for inventory, booking, finance, shop, tasks, education, chat/contact lists, portfolio pages, and generic apps.
-- Generated prototypes include structured type-specific fields, local records, create/edit/delete, search, completion status, JSON export/import, and legacy local-data migration.
+- Generated prototypes include structured type-specific fields, workflow-specific statuses, local records, create/edit/delete, search, JSON export/import, and legacy local-data migration.
 - Optional chat connection to the local multi-provider AI bridge when separately configured; it is not required for the offline planner.
 - Syrian Arabic response style, browser speech-to-text, spoken answers, voice-output toggle, and immediate stop control.
 - Prompts are kept locally while provider quotas are exhausted and automatically retried; they resume when the PWA is reopened.
