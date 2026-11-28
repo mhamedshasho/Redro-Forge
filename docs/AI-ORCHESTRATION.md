@@ -2,7 +2,7 @@
 
 ## Goal
 
-One personal AI workspace that can coordinate multiple free-tier hosted APIs and an optional local model. No Cloudflare, Supabase, hosted database, or paid infrastructure is part of this design.
+One personal AI workspace that coordinates multiple hosted AI APIs and an optional local model. No Cloudflare, Supabase, hosted database, or paid infrastructure is part of this design.
 
 ## Execution model
 
@@ -11,7 +11,7 @@ One personal AI workspace that can coordinate multiple free-tier hosted APIs and
 3. The router collects every successful provider response before synthesis; a failed provider does not cancel other requests.
 4. Failed or rate-limited providers are isolated; successful answers remain available. Providers reporting exhausted quotas are temporarily cooled down.
 5. A selected successful provider synthesizes the independent responses. Ollama is preferred for synthesis to conserve hosted API quota.
-5. If synthesis fails, the interface can still present the independent responses.
+6. If synthesis fails, the interface can still present the independent responses.
 7. If all providers are temporarily unavailable, the PWA retains the prompt locally and retries after the cooldown; it resumes on the next app launch.
 8. No provider is treated as authoritative. The result should be checked and tested.
 
@@ -45,9 +45,8 @@ A static PWA cannot safely protect third-party API keys. The local Node.js bridg
 
 ## Next engineering steps
 
-- Connect the PWA composer to the local bridge and show provider status.
-- Add a session-only access-token field.
 - Add task routing profiles (coding, debugging, planning, review) without silently sending sensitive content.
 - Add structured project file operations with explicit user approval for destructive changes.
-- Add test execution in an isolated local workspace.
+- Add isolated build execution and automated tests for generated projects.
 - Add optional local Ollama model discovery and health checks.
+- Add preview and file-level editing for generated source before packaging.
