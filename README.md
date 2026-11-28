@@ -43,7 +43,7 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 
 A local Node.js bridge coordinates all configured AI providers from the supported catalog: OpenAI, Anthropic, Gemini, Groq, OpenRouter, Cerebras, Mistral, DeepSeek, Together, Fireworks, SambaNova, NVIDIA NIM, Hugging Face, xAI, Perplexity, Cohere, Ollama, and custom OpenAI-compatible endpoints. It queries providers in bounded parallel batches, collects their successful responses, and synthesizes them. The application build pipeline generates a structured multi-file project, asks every other configured model to review it, requests a repair pass, and packages the source into a ZIP. Provider quotas trigger cooldowns; saved chat prompts are retried when the PWA is reopened. Some APIs have free tiers, while others require billing. Availability, model names, quotas, and pricing can change; REDRO FORGE never bypasses provider limits.
 
-The bridge runs on the user's own computer, binds to 127.0.0.1 by default, and keeps provider keys in a local server/.env file. The PWA connects using a session-only local access token. No Cloudflare, Supabase, hosted database, or paid backend is used.
+The bridge runs on the user's own computer, binds to 127.0.0.1 by default, and keeps provider keys in the ignored local server/.env file. The PWA stores its local access token on that device after activation; provider API keys never enter browser storage. No Cloudflare, Supabase, hosted database, or paid backend is used.
 
 See [Local AI setup](./server/README.md) and [AI orchestration design](./docs/AI-ORCHESTRATION.md).
 
