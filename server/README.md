@@ -34,7 +34,7 @@ The server binds to `127.0.0.1` by default and accepts only configured browser o
 
 ## Multi-provider workflow
 
-- The local Ollama model is preferred in the first batch when enabled, then up to FORGE_MAX_PARALLEL providers run in parallel. The router targets two successful independent answers and only moves to the next provider batch when the first batch does not produce enough usable answers.
+- Every configured, non-cooling-down provider is queried in bounded parallel batches (default four at a time). Ollama is prioritized when enabled. The router collects every successful response before synthesis; one provider failing does not cancel the others.
 - When Ollama is available, it is preferred as the synthesis model so cloud API quota is conserved.
 - Providers that report daily quota exhaustion are paused for 24 hours; rate-limit responses use a cooldown, and other transient failures use a short cooldown. Other providers continue independently.
 - If every provider is paused, the server returns a waiting state and the PWA keeps the task in local storage, then retries automatically. A saved task is resumed when the PWA is opened again and the local engine is available.
