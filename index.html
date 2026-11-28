@@ -120,7 +120,7 @@
         <select id="providerSelect">
           <option value="openai">OpenAI</option><option value="anthropic">Anthropic Claude</option><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="cerebras">Cerebras</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="sambanova">SambaNova</option><option value="nvidia">NVIDIA NIM</option><option value="huggingface">Hugging Face</option><option value="xai">xAI Grok</option><option value="perplexity">Perplexity</option><option value="cohere">Cohere</option><option value="ollama">Ollama المحلي</option><option value="custom">OpenAI Compatible مخصص</option>
         </select>
-        <label for="providerApiKey">مفتاح API</label><input id="providerApiKey" type="password" autocomplete="off" placeholder="الصق مفتاح API هنا">
+        <label id="providerApiKeyLabel" for="providerApiKey">مفتاح API</label><input id="providerApiKey" type="password" autocomplete="off" placeholder="الصق مفتاح API هنا">
         <label for="providerModel">اسم النموذج</label><input id="providerModel" type="text" autocomplete="off" placeholder="اسم النموذج">
         <label for="providerBaseUrl" id="providerBaseUrlLabel" hidden>رابط API</label><input id="providerBaseUrl" type="url" autocomplete="off" placeholder="https://..." hidden>
         <div class="modal-actions"><button class="primary-btn" id="saveProvider" type="button">حفظ واختبار الاتصال</button></div>
