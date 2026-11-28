@@ -42,13 +42,13 @@
         <div class="welcome">
           <div class="eyebrow"><span></span> YOUR PERSONAL ENGINEERING SPACE</div>
           <h1>حوّل فكرتك إلى<br><span>مشروع حقيقي.</span></h1>
-          <p>ابدأ بوصف التطبيق الذي تريد بناءه. سنرتّب المتطلبات أولاً، ثم نحدد التقنية وخطة التنفيذ.</p>
+          <p>صف التطبيق. ستتعاون نماذج الذكاء المربوطة في الإجابة، ويمكنها توليد ملفات مشروع حقيقية ومراجعتها قبل تنزيلها.</p>
           <div class="quick-chips"><button data-prompt="أريد بناء تطبيق إدارة مهام يعمل دون إنترنت">تطبيق دون إنترنت <span>↗</span></button><button data-prompt="أريد بناء تطبيق Android مع لوحة تحكم">تطبيق Android <span>↗</span></button><button data-prompt="أريد بناء موقع ويب متجاوب">موقع ويب <span>↗</span></button></div>
         </div>
         <div class="chat-output" id="chatOutput" aria-live="polite"></div><div class="composer-wrap">
           <div class="composer">
             <textarea id="promptInput" rows="2" placeholder="صف فكرتك بالتفصيل... ما المشكلة التي تريد حلها؟"></textarea>
-            <div class="composer-footer"><div class="composer-hints"><span class="spark">✳</span> مخطط مشاريع محلي <span class="hint-sep">·</span> دون إعداد</div><div class="composer-controls"><button class="voice-btn" id="voiceInput" type="button" aria-label="إملاء صوتي" title="إملاء صوتي">🎙️</button><button class="voice-btn" id="voiceOutput" type="button" aria-label="تشغيل أو إيقاف الإجابة الصوتية" aria-pressed="false" title="الإجابة الصوتية">🔈</button><button class="voice-btn voice-stop" id="voiceStop" type="button" aria-label="إيقاف الصوت" title="إيقاف الصوت">■</button><button class="secondary-btn build-btn" id="buildProject" type="button">بناء التطبيق</button><button class="send-btn" id="sendPrompt" aria-label="إرسال">↑</button></div></div>
+            <div class="composer-footer"><div class="composer-hints"><span class="spark">✳</span> محادثة متعددة النماذج <span class="hint-sep">·</span> بناء ملفات فعلية</div><div class="composer-controls"><button class="voice-btn" id="voiceInput" type="button" aria-label="إملاء صوتي" title="إملاء صوتي">🎙️</button><button class="voice-btn" id="voiceOutput" type="button" aria-label="تشغيل أو إيقاف الإجابة الصوتية" aria-pressed="false" title="الإجابة الصوتية">🔈</button><button class="voice-btn voice-stop" id="voiceStop" type="button" aria-label="إيقاف الصوت" title="إيقاف الصوت">■</button><button class="secondary-btn build-btn" id="buildProject" type="button">بناء التطبيق</button><button class="send-btn" id="sendPrompt" aria-label="إرسال">↑</button></div></div>
           </div>
           <div class="composer-note">Enter للإرسال · Shift + Enter لسطر جديد</div>
         </div>
@@ -57,7 +57,7 @@
           <article class="feature-card"><div class="feature-icon">⚙</div><strong>اختيار التقنية</strong><p>اختيار الأدوات المناسبة حسب نوع المشروع والجهاز.</p></article>
           <article class="feature-card"><div class="feature-icon">⟳</div><strong>اختبار وإصلاح</strong><p>خطة لاختبار التطبيق ومعالجة الأخطاء بشكل متكرر.</p></article>
         </div>
-        <div class="notice"><span>ⓘ</span><p><strong>يعمل من الهاتف:</strong> يمكنك إنشاء مخطط مشروع وحفظه دون تثبيت أو ربط أي خدمة. توليد الكود بالذكاء الاصطناعي والبناء والاختبارات الآلية مراحل لاحقة، ولا ندّعي أنها تعمل حالياً.</p></div>
+        <div class="notice"><span>ⓘ</span><p><strong>العمل المحلي:</strong> التخطيط والقوالب يعملان دون AI. التوليد متعدد النماذج يحتاج تشغيل المحرك المحلي وربط مفاتيح API من إعدادات Forge. المفاتيح تحفظ على الخادم المحلي ولا توضع داخل الواجهة.</p></div>
       </section>
       <section class="view" id="projectsView">
         <div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h2>مشاريعي</h2><p>المشاريع المحفوظة على هذا المتصفح.</p></div><div class="page-actions"><button class="secondary-btn" id="exportAll">تصدير نسخة</button><button class="secondary-btn" id="importAll">استيراد</button><input id="importFile" type="file" accept="application/json,.json" hidden><button class="primary-btn" id="newProjectAlt">＋ مشروع جديد</button></div></div>
