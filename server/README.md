@@ -21,7 +21,14 @@ npm start
 
 The service starts with safe local defaults at `127.0.0.1:8787`. PDF text extraction works locally. If a scanned PDF needs OCR, Arabic and English language data are downloaded automatically on the first OCR request and cached locally; the first scanned-file conversion therefore needs an internet connection. Later OCR conversions can work offline.
 
-The optional AI bridge is separate from PDF conversion. Activate the local engine with its access token and signed Forge license, then open the gear icon in REDRO FORGE. Choose a provider, paste its API key, confirm the model name, and select **Save and test connection**. Keys are written only to the local `.env` file and are never returned to the browser. Add several providers to let the router query them together. Advanced manual configuration remains available below.
+For the AI engine, run this one-time setup from the `server` folder:
+
+```bash
+npm run bootstrap
+npm start
+```
+
+Setup creates the local access token and signed owner license. Enter those two values once in the Forge gear settings. Then choose a provider, paste its API key, confirm the model name, and select **Save and test connection**. Repeat for as many providers as you want. Keys are written only to the local `.env` file and are never returned to the browser. PDF conversion does not need this setup or the license.
 
 The server binds to `127.0.0.1` by default and accepts only configured browser origins. Do not change the host to `0.0.0.0` unless you understand and intentionally configure LAN exposure.
 
