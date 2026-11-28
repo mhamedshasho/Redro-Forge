@@ -1,7 +1,8 @@
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { PROVIDER_CATALOG, buildProviderConfig } from "./provider-catalog.js";
 import { randomUUID } from "node:crypto";
 import { verifyLicenseToken } from "./license.js";
 
@@ -25,23 +26,20 @@ const port = Number(env.FORGE_PORT || 8787);
 const token = env.FORGE_ACCESS_TOKEN || "";
 const allowedOrigins = new Set((env.FORGE_ALLOWED_ORIGINS || "https://mhamedshasho.github.io,http://localhost:4173,http://127.0.0.1:4173,http://localhost:8787,http://127.0.0.1:8787").split(",").map((x) => x.trim()).filter(Boolean));
 const timeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 45000), 5000), 120000);
-const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 3), 1), 8);
+const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 4), 1), 8);
 const maxRequests = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER_MINUTE || 8), 1), 60);
 const requestLog = new Map();
 const providerCooldowns = new Map();
 
-const providers = [
-  { id: "gemini", label: "Google Gemini", kind: "gemini", key: env.GEMINI_API_KEY, model: "gemini-2.5-flash" },
-  { id: "groq", label: "Groq", kind: "openai", key: env.GROQ_API_KEY, model: "llama-3.3-70b-versatile", url: "https://api.groq.com/openai/v1/chat/completions" },
-  { id: "openrouter", label: "OpenRouter", kind: "openai", key: env.OPENROUTER_API_KEY, model: "openrouter/free", url: "https://openrouter.ai/api/v1/chat/completions" },
-  { id: "cerebras", label: "Cerebras", kind: "openai", key: env.CEREBRAS_API_KEY, model: "llama-3.3-70b", url: "https://api.cerebras.ai/v1/chat/completions" },
-  { id: "ollama", label: "Ollama local", kind: "ollama", enabled: env.OLLAMA_ENABLED === "true", model: env.OLLAMA_MODEL || "qwen2.5-coder:7b", url: (env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/$/, "") + "/api/chat" }
-];
+let providers = PROVIDER_CATALOG.map((item) => buildProviderConfig(item, env));
 
-function enabledProviders() {
-  return providers.filter((p) => p.kind === "ollama" ? p.enabled : Boolean(p.key));
+function reloadProviders() {
+  providers = PROVIDER_CATALOG.map((item) => buildProviderConfig(item, env));
 }
 
+function enabledProviders() {
+  return providers.filter((provider) => provider.kind === "ollama" ? provider.enabled : Boolean(provider.key && (provider.id !== "custom" || provider.url)));
+}
 function send(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(JSON.stringify(data));
@@ -117,6 +115,26 @@ async function askProvider(provider, prompt, system) {
     if (!text) throw new Error("Empty response");
     return text;
   }
+  if (provider.kind === "anthropic") {
+    const data = await fetchJson(provider.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": provider.key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: provider.model, max_tokens: 8192, system: systemText, messages: [{ role: "user", content: prompt }] })
+    });
+    const text = (data.content || []).filter((part) => part.type === "text").map((part) => part.text).join("\\n").trim();
+    if (!text) throw new Error("Empty response");
+    return text;
+  }
+  if (provider.kind === "cohere") {
+    const data = await fetchJson(provider.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + provider.key },
+      body: JSON.stringify({ model: provider.model, max_tokens: 8192, messages: [{ role: "system", content: systemText }, { role: "user", content: prompt }] })
+    });
+    const text = (data.message?.content || []).map((part) => part.text || "").join("\\n").trim();
+    if (!text) throw new Error("Empty response");
+    return text;
+  }
   if (provider.kind === "ollama") {
     const data = await fetchJson(provider.url, {
       method: "POST",
@@ -132,7 +150,8 @@ async function askProvider(provider, prompt, system) {
     headers["HTTP-Referer"] = "https://mhamedshasho.github.io";
     headers["X-Title"] = "REDRO FORGE Personal";
   }
-  const data = await fetchJson(provider.url, {
+  const endpoint = provider.id === "custom" && !/\\/chat\\/completions$/.test(provider.url) ? provider.url + "/chat/completions" : provider.url;
+  const data = await fetchJson(endpoint, {
     method: "POST",
     headers,
     body: JSON.stringify({ model: provider.model, messages, temperature: 0.25 })
@@ -165,7 +184,7 @@ async function handleChat(body) {
     "Respond conversationally in natural Syrian Arabic (Levantine, preferably Aleppine) when explaining or discussing. Keep technical terms and code accurate. If the user asks for code, provide the complete requested code without unnecessary explanation. Do not claim to have edited files, run tests, or completed actions unless tools actually did so.";
   let results = [];
   let successes = [];
-  for (let offset = 0; offset < ordered.length && successes.length < 2; offset += maxParallel) {
+  for (let offset = 0; offset < ordered.length; offset += maxParallel) {
     const batch = ordered.slice(offset, offset + maxParallel);
     const batchResults = await Promise.all(batch.map(async (provider) => {
       try {
@@ -190,7 +209,7 @@ async function handleChat(body) {
     const preferred = env.FORGE_SYNTHESIS_PROVIDER || successes[0].provider;
     const synthesizer = providers.find((provider) => provider.kind === "ollama" && successes.some((item) => item.provider === provider.id)) || providers.find((provider) => provider.id === preferred && successes.some((item) => item.provider === provider.id)) || providers.find((provider) => successes.some((item) => item.provider === provider.id));
     if (synthesizer) {
-      const combined = successes.map((item) => "## " + item.label + " (" + item.model + ")\n" + item.answer).join("\n\n");
+      const combined = successes.slice(0, 8).map((item) => "## " + item.label + " (" + item.model + ")\n" + item.answer.slice(0, 12000)).join("\n\n");
       try {
         answer = await askProvider(synthesizer, "Synthesize these independent AI responses into one high-quality answer. Resolve contradictions, preserve useful details, point out uncertainty, and do not invent facts.\n\nUSER REQUEST:\n" + prompt + "\n\nPROVIDER RESPONSES:\n" + combined, "You are the lead engineering reviewer for REDRO FORGE. Respond in natural Syrian Arabic for explanations. Compare model responses critically and produce one accurate, practical result.");
         synthesisProvider = synthesizer.id;
