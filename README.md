@@ -34,7 +34,7 @@ REDRO FORGE is a personal-first application-building assistant. The repository i
 - Generated prototypes include structured type-specific fields, workflow-specific statuses, local records, create/edit/delete, search, JSON export/import, and legacy local-data migration.
 - Unified AI orchestration for OpenAI, Anthropic, Gemini, Groq, OpenRouter, Cerebras, Mistral, DeepSeek, Together, Fireworks, SambaNova, NVIDIA NIM, Hugging Face, xAI, Perplexity, Cohere, Ollama, and custom OpenAI-compatible endpoints. Configured providers are queried in bounded parallel batches and their answers are synthesized.
 - AI application build pipeline: one lead model generates a structured multi-file project, the other configured models review it, and the lead model attempts a repair pass before packaging source files into a ZIP.
-- In-app provider manager to save API keys to the local server's ignored .env file and test each connection. API keys are never sent to the PWA or committed to GitHub.
+- In-app provider manager to save API keys to the local server's ignored .env file and test each connection. API keys are not stored in browser storage or committed to GitHub.
 - Syrian Arabic response style, browser speech-to-text, spoken answers, voice-output toggle, and immediate stop control.
 - Prompts are kept locally while provider quotas are exhausted and automatically retried; they resume when the PWA is reopened.
 - Offline image/text conversion plus local PDF-to-editable-DOCX/TXT conversion with text extraction and Arabic/English OCR for scanned pages. PDF conversion uses the local Node service and does not require a license, access token, API key, or .env configuration. OCR language data is fetched automatically on first use.
