@@ -405,7 +405,8 @@ const server = http.createServer(async (req, res) => {
         "Cache-Control": "no-store",
         "X-Forge-Build-Lead": result.lead,
         "X-Forge-Build-Files": String(result.files.length),
-        "X-Forge-Build-Reviewers": String(result.reviewers.length),
+        "X-Forge-Build-Reviewers": String(result.reviewers.filter((item) => !item.error).length),
+        "X-Forge-Build-ReviewAttempts": String(result.reviewers.length),
         "X-Forge-Build-Issues": String(result.issueCount)
       });
       return res.end(result.archive);
