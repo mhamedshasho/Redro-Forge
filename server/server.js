@@ -17,6 +17,7 @@ const maxRequestsPerMinute = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER
 const requestLog = new Map();
 const platformApiUrl = (env.MANUS_API_URL || env.BUILT_IN_FORGE_API_URL || "").replace(/\/$/, "");
 const platformApiKey = env.MANUS_API_KEY || env.BUILT_IN_FORGE_API_KEY || "";
+const allowedOrigins = new Set((env.FORGE_ALLOWED_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean));
 const ignoredDirectories = new Set([".git", "node_modules", ".cache", "dist", "coverage"]);
 const blockedFileNames = new Set([".env", "license-private.pem"]);
 const maxToolRounds = 10;
@@ -128,7 +129,7 @@ function send(res, status, data, headers = {}) {
 
 function cors(req, res) {
   const origin = req.headers.origin;
-  res.setHeader("Access-Control-Allow-Origin", origin || "*");
+  if (!origin || !allowedOrigins.size || allowedOrigins.has(origin)) res.setHeader("Access-Control-Allow-Origin", origin || "*");
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -417,7 +418,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://localhost:" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
-  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), tools: toolDefinitions.map((tool) => tool.function.name), pdf: true });
+  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: toolDefinitions.map((tool) => tool.function.name), pdf: true });
   if (req.method === "GET" && url.pathname === "/api/workspace") {
     try { return send(res, 200, await inspectWorkspace({ path: "." })); } catch (error) { return send(res, 500, { ok: false, error: error.message }); }
   }

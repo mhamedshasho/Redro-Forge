@@ -321,11 +321,23 @@ function openSidebar() {
   $("scrim").classList.add("show");
 }
 
-const AGENT_URL = "/api/agent";
-const HEALTH_URL = "/api/health";
+const API_ORIGIN = (document.querySelector('meta[name="redro-api-origin"]')?.content || "").trim().replace(/\/$/, "");
+const apiUrl = (path) => API_ORIGIN + path;
+const AGENT_URL = apiUrl("/api/agent");
+const HEALTH_URL = apiUrl("/api/health");
 let agentReady = false;
 let sendingPrompt = false;
 let chatHistory = [];
+
+async function fetchWithTimeout(resource, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(resource, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function setAiStatus(online, label) {
   const pill = $("aiStatusPill");
@@ -333,6 +345,14 @@ function setAiStatus(online, label) {
   const dot = document.createElement("i");
   pill.append(dot, document.createTextNode(" " + label));
   pill.classList.toggle("online", online);
+}
+
+function setServiceCard(state, title, message) {
+  const card = $("serviceCard");
+  if (!card) return;
+  card.dataset.state = state;
+  $("serviceTitle").textContent = title;
+  $("serviceMessage").textContent = message;
 }
 
 function addChatMessage(role, text, operations = []) {
@@ -362,17 +382,33 @@ function addChatMessage(role, text, operations = []) {
 }
 
 async function checkAgent() {
+  const refresh = $("refreshAgent");
+  if (refresh) refresh.disabled = true;
+  setAiStatus(false, "AGENT CHECKING");
+  setServiceCard("checking", "جارٍ فحص الاتصال", "نتحقق من الخادم المُدار. لا تحتاج إلى إدخال مفتاح أو إعداد مزود.");
   try {
-    const response = await fetch(HEALTH_URL, { cache: "no-store" });
-    if (!response.ok) throw new Error("offline");
+    const response = await fetchWithTimeout(HEALTH_URL, { cache: "no-store" }, 10000);
     const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "تعذّر الوصول إلى الخادم");
     agentReady = data.agentReady === true;
-    setAiStatus(agentReady, agentReady ? "MANAGED AGENT READY" : "LOCAL PLANNER READY");
+    if (agentReady) {
+      setAiStatus(true, "MANAGED AGENT READY");
+      setServiceCard("online", "الوكيل المُدار جاهز", "الاتصال يعمل عبر HTTPS من نفس الموقع. لا يوجد إعداد أو مفتاح مطلوب منك.");
+    } else {
+      setAiStatus(false, "LOCAL PLANNER READY");
+      setServiceCard("offline", "المخطط المحلي متاح", "الخادم متصل لكنه لا يملك خدمة الذكاء الآن؛ سأقول ذلك بوضوح وأبقي التخطيط المحلي متاحاً.");
+    }
     return data;
-  } catch {
+  } catch (error) {
     agentReady = false;
     setAiStatus(false, "LOCAL PLANNER READY");
+    const message = error?.name === "AbortError"
+      ? "انتهت مهلة الاتصال. يمكنك المحاولة مجدداً أو استخدام المخطط المحلي دون اتصال."
+      : "تعذّر الوصول إلى الخادم من الشبكة الحالية. يمكنك المحاولة مجدداً أو استخدام المخطط المحلي.";
+    setServiceCard("offline", "الاتصال غير متاح حالياً", message);
     return null;
+  } finally {
+    if (refresh) refresh.disabled = false;
   }
 }
 
@@ -480,11 +516,11 @@ async function submitPrompt(promptOverride = null, resumed = false) {
   pending.textContent = resumed ? "يستكمل REDRO FORGE المهمة المحفوظة..." : "يقرأ المطلوب ويختار الأدوات المناسبة...";
   $("chatOutput").append(pending);
   try {
-    const response = await fetch(AGENT_URL, {
+    const response = await fetchWithTimeout(AGENT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ prompt: value, history: chatHistory.slice(-8) })
-    });
+    }, 75000);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "تعذّر تنفيذ طلب الوكيل");
     if (data.status !== "ok" || !data.answer) throw new Error("لم يصل جواب صالح من الوكيل");
@@ -496,7 +532,8 @@ async function submitPrompt(promptOverride = null, resumed = false) {
     speakAnswer(data.answer);
   } catch (error) {
     pending.remove();
-    addChatMessage("assistant", "لم أستطع إكمال المهمة بصدق: " + error.message + "\nاحتفظت بنصها محلياً. افحص حالة الوكيل ثم أعد الإرسال عندما يصبح متاحاً.");
+    const reason = error?.name === "AbortError" ? "انتهت مهلة الاتصال بالخادم." : (error.message || "تعذّر الوصول إلى الخادم.");
+    addChatMessage("assistant", "لم أستطع إكمال المهمة بصدق: " + reason + "\nاحتفظت بنصها محلياً. افحص حالة الوكيل ثم أعد الإرسال عندما يصبح متاحاً.");
   } finally {
     sendingPrompt = false;
     $("sendPrompt").disabled = false;
@@ -750,11 +787,11 @@ async function runFileConversion() {
     const ext = fileExtension(file.name);
     let blob;
     if (ext === "pdf" || file.type === "application/pdf") {
-      const response = await fetch("/api/pdf/convert?format=" + encodeURIComponent(target) + "&ocr=auto&languages=ara%2Beng", {
+      const response = await fetchWithTimeout(apiUrl("/api/pdf/convert?format=" + encodeURIComponent(target) + "&ocr=auto&languages=ara%2Beng"), {
         method: "POST",
         headers: { "Content-Type": "application/pdf" },
         body: file
-      });
+      }, 90000);
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error.error || "تعذّر تحويل PDF");
@@ -812,6 +849,7 @@ $("sendPrompt").addEventListener("click", () => submitPrompt());
 $("voiceInput").addEventListener("click", toggleVoiceInput);
 $("voiceOutput").addEventListener("click", toggleVoiceOutput);
 $("voiceStop").addEventListener("click", stopVoice);
+$("refreshAgent").addEventListener("click", checkAgent);
 updateVoiceButtons();
 $("promptInput").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {

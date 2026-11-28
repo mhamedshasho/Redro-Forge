@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">انتقل إلى المحتوى</a>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand">
@@ -31,7 +32,7 @@
       </div>
     </aside>
     <div class="scrim" id="scrim"></div>
-    <main class="main">
+    <main class="main" id="mainContent">
       <header class="topbar">
         <button class="icon-btn menu-btn" id="openSidebar" aria-label="فتح القائمة">☰</button>
         <div class="breadcrumb"><span>REDRO FORGE</span><i>/</i><strong id="crumb">مساحة العمل</strong></div>
@@ -42,11 +43,16 @@
           <div class="eyebrow"><span></span> YOUR PERSONAL ENGINEERING SPACE</div>
           <h1>حوّل فكرتك إلى<br><span>مشروع حقيقي.</span></h1>
           <p>اكتب ما تريده كما تحكي مع مساعدك. سيقرأ الملفات عند الحاجة، وينفذ ما يستطيع، ثم يخبرك بوضوح بما تم وما لم يتم.</p>
+          <div class="service-card" id="serviceCard" data-state="checking" role="status" aria-live="polite">
+            <div class="service-icon" aria-hidden="true">↗</div>
+            <div class="service-copy"><strong id="serviceTitle">جارٍ فحص الاتصال</strong><p id="serviceMessage">نتحقق من الخادم المُدار. لا تحتاج إلى إدخال مفتاح أو إعداد مزود.</p></div>
+            <button class="secondary-btn service-refresh" id="refreshAgent" type="button">إعادة الفحص</button>
+          </div>
           <div class="quick-chips"><button data-prompt="أريد بناء تطبيق إدارة مهام يعمل دون إنترنت">تطبيق دون إنترنت <span>↗</span></button><button data-prompt="أريد بناء تطبيق Android مع لوحة تحكم">تطبيق Android <span>↗</span></button><button data-prompt="أريد بناء موقع ويب متجاوب">موقع ويب <span>↗</span></button></div>
         </div>
         <div class="chat-output" id="chatOutput" aria-live="polite"></div><div class="composer-wrap">
           <div class="composer">
-            <textarea id="promptInput" rows="2" placeholder="صف فكرتك بالتفصيل... ما المشكلة التي تريد حلها؟"></textarea>
+            <textarea id="promptInput" rows="2" aria-label="طلبك إلى REDRO FORGE" placeholder="صف فكرتك بالتفصيل... ما المشكلة التي تريد حلها؟"></textarea>
             <div class="composer-footer"><div class="composer-hints"><span class="spark">✳</span> وكيل مُدار <span class="hint-sep">·</span> يقرأ وينفذ ويفحص بصدق</div><div class="composer-controls"><button class="voice-btn" id="voiceInput" type="button" aria-label="إملاء صوتي" title="إملاء صوتي">🎙️</button><button class="voice-btn" id="voiceOutput" type="button" aria-label="تشغيل أو إيقاف الإجابة الصوتية" aria-pressed="false" title="الإجابة الصوتية">🔈</button><button class="voice-btn voice-stop" id="voiceStop" type="button" aria-label="إيقاف الصوت" title="إيقاف الصوت">■</button><button class="send-btn" id="sendPrompt" aria-label="إرسال">↑</button></div></div>
           </div>
           <div class="composer-note">Enter للإرسال · Shift + Enter لسطر جديد</div>
