@@ -343,7 +343,7 @@ const server = http.createServer(async (req, res) => {
     const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
     return send(res, checked.valid ? 200 : 403, checked.valid ? { valid: true, license: checked.license } : { valid: false, error: checked.reason });
   }
-  if (url.pathname !== "/api/chat" && url.pathname !== "/api/pdf/convert") return send(res, 404, { error: "Not found" });
+  if (url.pathname !== "/api/chat" && url.pathname !== "/api/pdf/convert" && url.pathname !== "/api/build") return send(res, 404, { error: "Not found" });
   if (url.pathname === "/api/pdf/convert" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   if (url.pathname === "/api/chat" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   if (url.pathname === "/api/pdf/convert") {
