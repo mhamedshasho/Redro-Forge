@@ -43,7 +43,6 @@ const payloadPart = Buffer.from(JSON.stringify(payload)).toString("base64url");
 const signature = sign(null, Buffer.from(payloadPart, "base64url"), privateKey).toString("base64url");
 const license = "REDRO-FORGE-LICENSE\n" + payloadPart + "." + signature + "\n";
 await writeFile("./license-owner.txt", license, { flag: "w", mode: 0o600 });
-await import("./download-ocr-data.mjs");
 console.log("\nSetup complete.");
 console.log("Owner license: server/license-owner.txt");
 console.log("Local access token: copy FORGE_ACCESS_TOKEN from server/.env");
