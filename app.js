@@ -322,7 +322,7 @@ function openSidebar() {
 }
 
 const LOCAL_AI_URL = "http://127.0.0.1:8787";
-let localAiToken = sessionStorage.getItem("redro-forge-local-token") || "";
+let localAiToken = localStorage.getItem("redro-forge-local-token") || "";
 let localAiLicense = localStorage.getItem("redro-forge-license") || "";
 let sendingPrompt = false;
 
@@ -553,7 +553,7 @@ async function activateLocalLicense(token, license) {
   if (!verify.ok || !result.valid) throw new Error(result.error || "مفتاح الترخيص غير صالح");
   localAiToken = token;
   localAiLicense = license;
-  sessionStorage.setItem("redro-forge-local-token", token);
+  localStorage.setItem("redro-forge-local-token", token);
   localStorage.setItem("redro-forge-license", license);
   $("licenseGate").classList.add("hidden");
   setAiStatus(true, "LICENSE ACTIVE");
@@ -564,17 +564,86 @@ async function testLocalAi() {
   const token = $("localAiToken").value.trim();
   const license = $("settingsLicense").value.trim() || localAiLicense;
   if (!token || !license) {
-    notify("أدخل رمز الوصول ومفتاح الترخيص");
+    notify("أدخل رمز الوصول ومفتاح الترخيص المحلي");
     return;
   }
   try {
     const result = await activateLocalLicense(token, license);
-    $("providerStatus").textContent = "الترخيص صالح لـ " + result.license.licensee + ". المزوّدات: " + (result.healthData.providers || []).map((provider) => provider.label).join(", ");
-    $("aiSettingsDialog").close();
-    notify("تم تفعيل REDRO FORGE");
+    $("providerStatus").textContent = "تم تفعيل المحرك. " + (result.healthData.providers || []).length + " مزوّدات جاهزة.";
+    await loadProviderCatalog();
+    notify("تم ربط محرك REDRO FORGE");
   } catch (error) {
     $("providerStatus").textContent = error.message;
-    setAiStatus(false, "LICENSE REQUIRED");
+    setAiStatus(false, "ENGINE UNAVAILABLE");
+  }
+}
+
+const providerDefaults = {
+  openai:"gpt-4.1-mini",anthropic:"claude-3-7-sonnet-latest",gemini:"gemini-2.5-flash",groq:"llama-3.3-70b-versatile",openrouter:"openrouter/free",cerebras:"llama-3.3-70b",mistral:"mistral-small-latest",deepseek:"deepseek-chat",together:"meta-llama/Llama-3.3-70B-Instruct-Turbo",fireworks:"accounts/fireworks/models/llama-v3p3-70b-instruct",sambanova:"Meta-Llama-3.3-70B-Instruct",nvidia:"meta/llama-3.3-70b-instruct",huggingface:"meta-llama/Llama-3.3-70B-Instruct",xai:"grok-3-mini",perplexity:"sonar",cohere:"command-r7b-12-2024",ollama:"qwen2.5-coder:7b",custom:"custom-model"
+};
+
+async function loadProviderCatalog() {
+  if (!localAiToken || !localAiLicense) return;
+  const response = await fetch(LOCAL_AI_URL + "/api/providers", {
+    headers: { Authorization: "Bearer " + localAiToken, "X-Forge-License": localAiLicense },
+    cache: "no-store"
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "تعذّر تحميل قائمة المزوّدات");
+  const ready = (data.providers || []).filter((item) => item.configured);
+  $("providerListStatus").textContent = ready.length
+    ? "المزوّدات المرتبطة: " + ready.map((item) => item.label + " (" + item.model + ")").join(" · ")
+    : "لم تتم إضافة مفاتيح API بعد. أضف مفتاحاً واحداً على الأقل، ويمكن ربط عدة مزوّدات معاً.";
+  const selected = data.providers.find((item) => item.id === $("providerSelect").value);
+  if (selected) $("providerModel").value = selected.model || providerDefaults[selected.id] || "";
+  setAiStatus(true, ready.length + " AI PROVIDERS");
+  return data.providers;
+}
+
+function updateProviderFields() {
+  const id = $("providerSelect").value;
+  const local = id === "ollama";
+  const custom = id === "custom";
+  $("providerApiKey").hidden = local;
+  $("providerBaseUrl").hidden = !(local || custom);
+  $("providerBaseUrlLabel").hidden = !(local || custom);
+  $("providerApiKey").placeholder = local ? "لا يحتاج مفتاحاً" : "الصق مفتاح API هنا";
+  $("providerBaseUrl").placeholder = local ? "http://127.0.0.1:11434" : "https://your-api.example/v1";
+  $("providerModel").value = providerDefaults[id] || "";
+}
+
+async function saveProviderSettings() {
+  if (!localAiToken || !localAiLicense) {
+    $("providerListStatus").textContent = "فعّل المحرك المحلي أولاً من الحقول أعلاه.";
+    return;
+  }
+  const providerId = $("providerSelect").value;
+  const body = {
+    providerId,
+    apiKey: $("providerApiKey").value.trim(),
+    model: $("providerModel").value.trim(),
+    baseUrl: $("providerBaseUrl").value.trim()
+  };
+  if (providerId === "ollama") body.enabled = true;
+  $("saveProvider").disabled = true;
+  $("saveProvider").textContent = "جارٍ الحفظ والاختبار...";
+  try {
+    const headers = { "Content-Type": "application/json", Authorization: "Bearer " + localAiToken, "X-Forge-License": localAiLicense };
+    const saved = await fetch(LOCAL_AI_URL + "/api/providers/config", { method: "POST", headers, body: JSON.stringify(body) });
+    const savedData = await saved.json().catch(() => ({}));
+    if (!saved.ok) throw new Error(savedData.error || "تعذّر حفظ المزوّد");
+    $("providerApiKey").value = "";
+    const tested = await fetch(LOCAL_AI_URL + "/api/providers/test", { method: "POST", headers, body: JSON.stringify({ providerId }) });
+    const testData = await tested.json().catch(() => ({}));
+    if (!tested.ok || !testData.ok) throw new Error(testData.error || "تم الحفظ لكن اختبار الاتصال فشل");
+    $("providerListStatus").textContent = "نجح الاتصال بـ " + providerId + " عبر النموذج " + testData.model + ".";
+    await loadProviderCatalog();
+    notify("تم حفظ المزوّد واختبار اتصاله بنجاح");
+  } catch (error) {
+    $("providerListStatus").textContent = error.message;
+  } finally {
+    $("saveProvider").disabled = false;
+    $("saveProvider").textContent = "حفظ واختبار الاتصال";
   }
 }
 
@@ -889,7 +958,13 @@ $("localAiSettings").addEventListener("click", async () => {
   $("settingsLicense").value = localAiLicense;
   $("aiSettingsDialog").showModal();
   await checkLocalAi();
+  if (localAiToken && localAiLicense) {
+    try { await loadProviderCatalog(); } catch (error) { $("providerListStatus").textContent = error.message; }
+  }
 });
+$("providerSelect").addEventListener("change", updateProviderFields);
+$("saveProvider").addEventListener("click", saveProviderSettings);
+updateProviderFields();
 $("testLocalAi").addEventListener("click", (event) => {
   event.preventDefault();
   testLocalAi();
