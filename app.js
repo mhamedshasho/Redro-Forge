@@ -259,7 +259,7 @@ const LEGACY_STORE_KEY = "redro-prototype-v1-" + encodeURIComponent(APP_NAME);
 const $ = (id) => document.getElementById(id);
 let records = [];
 let editingId = null;
-function field(id,label,type,placeholder){const wrap=document.createElement("div");const caption=document.createElement("label");caption.htmlFor=id;caption.textContent=label;const control=type==="textarea"?document.createElement("textarea"):document.createElement("input");control.id=id;control.name=id;control.type=type==="textarea"?"text":type;control.placeholder=placeholder||"";control.maxLength=3000;if(id==="entryTitle")control.required=true;if(type==="textarea")control.rows=3;wrap.append(caption,control);$("dynamicFields").append(wrap);}
+function field(id,label,type,placeholder){const wrap=document.createElement("div");const caption=document.createElement("label");caption.htmlFor=id;caption.textContent=label;const control=type==="textarea"?document.createElement("textarea"):document.createElement("input");control.id=id;control.name=id;control.type=type==="textarea"?"text":type;control.placeholder=placeholder||"";control.maxLength=3000;if(type==="number"){control.min="0";control.step="any";if(id==="entryExtra"&&SCHEMA.extraKey==="progress")control.max="100";}if(id==="entryTitle")control.required=true;if(type==="textarea")control.rows=3;wrap.append(caption,control);$("dynamicFields").append(wrap);}
 field("entryTitle",SCHEMA.primaryLabel,"text",SCHEMA.primaryPlaceholder);
 field("entryNotes",SCHEMA.secondaryLabel,"textarea",SCHEMA.secondaryPlaceholder);
 field("entryExtra",SCHEMA.extraLabel,SCHEMA.extraType,"");
@@ -334,7 +334,7 @@ function addChatMessage(role, text, providers) {
   article.className = "chat-message " + role;
   const heading = document.createElement("div");
   heading.className = "chat-message-heading";
-  heading.textContent = role === "user" ? "أنت" : "REDRO PERSONAL AI";
+  heading.textContent = role === "user" ? "أنت" : "REDRO FORGE";
   const body = document.createElement("div");
   body.className = "chat-message-body";
   body.textContent = text;
