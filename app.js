@@ -93,13 +93,18 @@ async function importProjects(file) {
       requirements: typeof item.requirements === "string" ? item.requirements.slice(0, 100000) : ""
     }));
     if (!valid.length) throw new Error("empty");
+    const previousProjects = projects.slice();
     const known = new Set(projects.map((item) => item.id));
     valid.forEach((item) => {
       if (known.has(item.id)) item.id = createId();
       known.add(item.id);
       projects.push(item);
     });
-    if (!saveProjects()) return;
+    if (!saveProjects()) {
+      projects = previousProjects;
+      renderProjects();
+      return;
+    }
     renderProjects();
     notify("تم استيراد " + valid.length + " مشروع");
   } catch {
