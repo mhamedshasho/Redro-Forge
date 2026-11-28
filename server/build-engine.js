@@ -33,7 +33,7 @@ function normalizeFiles(value) {
 function promptForBuild(prompt, projectName) {
   return [
     "Build a complete, runnable application from the user's requirements. You are the lead full-stack engineer in REDRO FORGE.",
-    "Return ONLY one valid JSON object with this exact shape: {\\"files\\":[{\\"path\\":\\"index.html\\",\\"content\\":\\"...full source...\\"}]}",
+    "Return ONLY one valid JSON object with this exact shape: {\"files\":[{\"path\":\"index.html\",\"content\":\"...full source...\"}]}",
     "Generate real source files, not a plan, pseudo-code, explanation, or starter record manager.",
     "Include all source files required to run the application. Prefer a self-contained HTML/CSS/JavaScript PWA with no build step unless the request explicitly requires a framework.",
     "Use semantic accessible responsive UI, Arabic RTL by default if the request is Arabic, and robust validation, empty states, error states, and local persistence when appropriate.",
@@ -73,7 +73,7 @@ export async function buildApplication({ prompt, projectName, providers, askProv
     const results = await Promise.all(batch.map(async (provider) => {
       try {
         const excerpt = files.map((file) => "FILE: " + file.path + "\\n" + file.content.slice(0, 10000)).join("\n\n");
-        const review = await askProvider(provider, "Review this generated application for critical bugs, missing required functionality, broken imports, security issues, and run failures. Return ONLY JSON: {\\"issues\\":[{\\"file\\":\\"path\\",\\"problem\\":\\"specific issue\\",\\"fix\\":\\"concrete correction\\"}]}. If no critical issues, return {\\"issues\\":[]} .\\n\\n" + excerpt, "You are an independent code reviewer. Be strict and report only actionable defects.");
+        const review = await askProvider(provider, "Review this generated application for critical bugs, missing required functionality, broken imports, security issues, and run failures. Return ONLY JSON: {\"issues\":[{\"file\":\"path\",\"problem\":\"specific issue\",\"fix\":\"concrete correction\"}]}. If no critical issues, return {\"issues\":[]} .\\n\\n" + excerpt, "You are an independent code reviewer. Be strict and report only actionable defects.");
         const parsed = parseJsonObject(review);
         return { provider: provider.id, issues: Array.isArray(parsed.issues) ? parsed.issues.slice(0, 12) : [] };
       } catch (error) {
@@ -86,7 +86,7 @@ export async function buildApplication({ prompt, projectName, providers, askProv
   if (issues.length) {
     const reviewBrief = issues.map((issue) => "[" + issue.reviewer + "] " + issue.file + ": " + issue.problem + " | Fix: " + issue.fix).join("\n");
     try {
-      const fixed = await askProvider(lead, "Fix the listed issues in the generated project. Return the COMPLETE corrected file set as strict JSON {\\"files\\":[{\\"path\\":\\"...\\",\\"content\\":\\"...\\"}]}. Do not omit unchanged files.\\n\\nISSUES:\\n" + reviewBrief + "\\n\\nCURRENT FILES:\\n" + files.map((file) => "FILE: " + file.path + "\\n" + file.content).join("\n\n"), "You are the lead engineer. Return only complete corrected project files in strict JSON.");
+      const fixed = await askProvider(lead, "Fix the listed issues in the generated project. Return the COMPLETE corrected file set as strict JSON {\"files\":[{\"path\":\"...\",\"content\":\"...\"}]}. Do not omit unchanged files.\\n\\nISSUES:\\n" + reviewBrief + "\\n\\nCURRENT FILES:\\n" + files.map((file) => "FILE: " + file.path + "\\n" + file.content).join("\n\n"), "You are the lead engineer. Return only complete corrected project files in strict JSON.");
       files = normalizeFiles(parseJsonObject(fixed));
     } catch {}
   }
