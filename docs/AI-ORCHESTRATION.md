@@ -7,10 +7,10 @@ One personal AI workspace that can coordinate multiple free-tier hosted APIs and
 ## Execution model
 
 1. The user submits one task to REDRO FORGE.
-2. The local bridge prioritizes Ollama when enabled, then queries a small batch of available providers in parallel.
-3. The router targets two successful answers; it only tries additional providers if the first batch does not return enough usable results.
+2. The local bridge prioritizes Ollama when enabled, then queries every configured provider in bounded parallel batches.
+3. The router collects every successful provider response before synthesis; a failed provider does not cancel other requests.
 4. Failed or rate-limited providers are isolated; successful answers remain available. Providers reporting exhausted quotas are temporarily cooled down.
-5. A selected successful provider acts as lead reviewer and synthesizes the independent responses. Ollama is preferred for synthesis to conserve hosted API quota.
+5. A selected successful provider synthesizes the independent responses. Ollama is preferred for synthesis to conserve hosted API quota.
 5. If synthesis fails, the interface can still present the independent responses.
 7. If all providers are temporarily unavailable, the PWA retains the prompt locally and retries after the cooldown; it resumes on the next app launch.
 8. No provider is treated as authoritative. The result should be checked and tested.
