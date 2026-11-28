@@ -36,7 +36,7 @@
       <header class="topbar">
         <button class="icon-btn menu-btn" id="openSidebar" aria-label="فتح القائمة">☰</button>
         <div class="breadcrumb"><span>REDRO FORGE</span><i>/</i><strong id="crumb">مساحة العمل</strong></div>
-        <div class="top-actions"><span class="local-pill" id="aiStatusPill"><i></i> LOCAL PLANNER READY</span><button class="secondary-btn" id="installApp" type="button" hidden>تثبيت التطبيق</button><button class="icon-btn" id="localAiSettings" aria-label="خيارات محرك الذكاء الإضافي" title="محرك إضافي اختياري" hidden>⚙</button><button class="icon-btn" id="languageToggle" aria-label="Switch language" hidden>EN</button></div>
+        <div class="top-actions"><span class="local-pill" id="aiStatusPill"><i></i> LOCAL PLANNER READY</span><button class="secondary-btn" id="installApp" type="button" hidden>تثبيت التطبيق</button><button class="icon-btn" id="localAiSettings" aria-label="إعدادات محرك الذكاء" title="إعدادات محرك الذكاء">⚙</button><button class="icon-btn" id="languageToggle" aria-label="Switch language" hidden>EN</button></div>
       </header>
       <section class="view active" id="workspaceView">
         <div class="welcome">
@@ -111,8 +111,21 @@
       <p>هذا اتصال اختياري بمحرك ذكاء محلي متقدم. لن تحتاجه للتخطيط وإنشاء النموذج الأولي وتنزيله. لا تضع مفاتيح مزوّدي الذكاء هنا.</p>
       <label for="localAiToken">رمز الوصول المحلي</label>
       <input id="localAiToken" type="password" autocomplete="off" placeholder="FORGE_ACCESS_TOKEN"><label for="settingsLicense">مفتاح الترخيص</label><textarea id="settingsLicense" rows="3" placeholder="مفتاح REDRO FORGE الموقّع"></textarea>
-      <div class="modal-actions"><button class="secondary-btn" value="cancel">إغلاق</button><button class="primary-btn" id="testLocalAi" value="default">اختبار الاتصال</button></div>
-      <div class="provider-status" id="providerStatus">لم يتم فحص الاتصال بعد.</div>
+      <div class="modal-actions"><button class="secondary-btn" value="cancel">إغلاق</button><button class="primary-btn" id="testLocalAi" value="default">تفعيل المحرك</button></div>
+      <div class="provider-status" id="providerStatus">أدخل بيانات المحرك المحلي مرة واحدة.</div>
+      <div class="provider-manager">
+        <h4>ربط مزوّدات الذكاء الاصطناعي</h4>
+        <p>أضف مفاتيحك مرة واحدة. Forge يرسل المهمة إلى جميع المزوّدات المفعّلة ثم يدمج النتائج.</p>
+        <label for="providerSelect">المزوّد</label>
+        <select id="providerSelect">
+          <option value="openai">OpenAI</option><option value="anthropic">Anthropic Claude</option><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="cerebras">Cerebras</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="sambanova">SambaNova</option><option value="nvidia">NVIDIA NIM</option><option value="huggingface">Hugging Face</option><option value="xai">xAI Grok</option><option value="perplexity">Perplexity</option><option value="cohere">Cohere</option><option value="ollama">Ollama المحلي</option><option value="custom">OpenAI Compatible مخصص</option>
+        </select>
+        <label for="providerApiKey">مفتاح API</label><input id="providerApiKey" type="password" autocomplete="off" placeholder="الصق مفتاح API هنا">
+        <label for="providerModel">اسم النموذج</label><input id="providerModel" type="text" autocomplete="off" placeholder="اسم النموذج">
+        <label for="providerBaseUrl" id="providerBaseUrlLabel" hidden>رابط API</label><input id="providerBaseUrl" type="url" autocomplete="off" placeholder="https://..." hidden>
+        <div class="modal-actions"><button class="primary-btn" id="saveProvider" type="button">حفظ واختبار الاتصال</button></div>
+        <div class="provider-status" id="providerListStatus">لم تتم إضافة مزوّدات بعد.</div>
+      </div>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status"></div>
