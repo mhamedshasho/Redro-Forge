@@ -577,7 +577,7 @@ async function buildApplicationFromPrompt() {
     saveProjects();
     renderProjects();
     pending.remove();
-    addChatMessage("assistant", "اكتمل بناء ملفات التطبيق وتنزيلها.\\n\\nعدد الملفات: " + files + "\\nالمولّد الرئيسي: " + lead + "\\nالمراجعون المستقلون: " + reviewers + "\\nالملاحظات المكتشفة: " + issues + "\\n\\nافتح ملف ZIP واستخرج المشروع، ثم راجع README قبل التشغيل. البناء الآلي لا يغني عن اختبار التطبيق على جهازك.");
+    addChatMessage("assistant", "اكتمل بناء ملفات التطبيق وتنزيلها.\\n\\nعدد الملفات: " + files + "\\nالمولّد الرئيسي: " + lead + "\\nالمراجعون المستقلون: " + reviewers + " / " + reviewAttempts + "\\nالملاحظات المكتشفة: " + issues + "\\n\\nافتح ملف ZIP واستخرج المشروع، ثم راجع README قبل التشغيل. البناء الآلي لا يغني عن اختبار التطبيق على جهازك.");
     notify("تم بناء التطبيق وتنزيل ملفات المصدر");
   } catch (error) {
     pending.remove();
