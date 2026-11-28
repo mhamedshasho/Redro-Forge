@@ -1,7 +1,9 @@
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { PROVIDER_CATALOG, buildProviderConfig } from "./provider-catalog.js";
+import { buildApplication } from "./build-engine.js";
 import { randomUUID } from "node:crypto";
 import { verifyLicenseToken } from "./license.js";
 
@@ -25,23 +27,20 @@ const port = Number(env.FORGE_PORT || 8787);
 const token = env.FORGE_ACCESS_TOKEN || "";
 const allowedOrigins = new Set((env.FORGE_ALLOWED_ORIGINS || "https://mhamedshasho.github.io,http://localhost:4173,http://127.0.0.1:4173,http://localhost:8787,http://127.0.0.1:8787").split(",").map((x) => x.trim()).filter(Boolean));
 const timeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 45000), 5000), 120000);
-const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 3), 1), 8);
+const maxParallel = Math.min(Math.max(Number(env.FORGE_MAX_PARALLEL || 4), 1), 8);
 const maxRequests = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER_MINUTE || 8), 1), 60);
 const requestLog = new Map();
 const providerCooldowns = new Map();
 
-const providers = [
-  { id: "gemini", label: "Google Gemini", kind: "gemini", key: env.GEMINI_API_KEY, model: "gemini-2.5-flash" },
-  { id: "groq", label: "Groq", kind: "openai", key: env.GROQ_API_KEY, model: "llama-3.3-70b-versatile", url: "https://api.groq.com/openai/v1/chat/completions" },
-  { id: "openrouter", label: "OpenRouter", kind: "openai", key: env.OPENROUTER_API_KEY, model: "openrouter/free", url: "https://openrouter.ai/api/v1/chat/completions" },
-  { id: "cerebras", label: "Cerebras", kind: "openai", key: env.CEREBRAS_API_KEY, model: "llama-3.3-70b", url: "https://api.cerebras.ai/v1/chat/completions" },
-  { id: "ollama", label: "Ollama local", kind: "ollama", enabled: env.OLLAMA_ENABLED === "true", model: env.OLLAMA_MODEL || "qwen2.5-coder:7b", url: (env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/$/, "") + "/api/chat" }
-];
+let providers = PROVIDER_CATALOG.map((item) => buildProviderConfig(item, env));
 
-function enabledProviders() {
-  return providers.filter((p) => p.kind === "ollama" ? p.enabled : Boolean(p.key));
+function reloadProviders() {
+  providers = PROVIDER_CATALOG.map((item) => buildProviderConfig(item, env));
 }
 
+function enabledProviders() {
+  return providers.filter((provider) => provider.kind === "ollama" ? provider.enabled : Boolean(provider.key && (provider.id !== "custom" || provider.url)));
+}
 function send(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(JSON.stringify(data));
@@ -53,7 +52,9 @@ function cors(req, res) {
   if (!allowedOrigins.has(origin)) return false;
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
+  if (req.headers["access-control-request-private-network"] === "true") res.setHeader("Access-Control-Allow-Private-Network", "true");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Forge-License");
+  res.setHeader("Access-Control-Expose-Headers", "Content-Disposition, X-Forge-Build-Lead, X-Forge-Build-Files, X-Forge-Build-Reviewers, X-Forge-Build-ReviewAttempts, X-Forge-Build-Issues, X-Forge-Pages, X-Forge-OCR-Pages");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   return true;
 }
@@ -117,6 +118,26 @@ async function askProvider(provider, prompt, system) {
     if (!text) throw new Error("Empty response");
     return text;
   }
+  if (provider.kind === "anthropic") {
+    const data = await fetchJson(provider.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": provider.key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: provider.model, max_tokens: 8192, system: systemText, messages: [{ role: "user", content: prompt }] })
+    });
+    const text = (data.content || []).filter((part) => part.type === "text").map((part) => part.text).join("\n").trim();
+    if (!text) throw new Error("Empty response");
+    return text;
+  }
+  if (provider.kind === "cohere") {
+    const data = await fetchJson(provider.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + provider.key },
+      body: JSON.stringify({ model: provider.model, max_tokens: 8192, messages: [{ role: "system", content: systemText }, { role: "user", content: prompt }] })
+    });
+    const text = (data.message?.content || []).map((part) => part.text || "").join("\n").trim();
+    if (!text) throw new Error("Empty response");
+    return text;
+  }
   if (provider.kind === "ollama") {
     const data = await fetchJson(provider.url, {
       method: "POST",
@@ -132,7 +153,8 @@ async function askProvider(provider, prompt, system) {
     headers["HTTP-Referer"] = "https://mhamedshasho.github.io";
     headers["X-Title"] = "REDRO FORGE Personal";
   }
-  const data = await fetchJson(provider.url, {
+  const endpoint = provider.id === "custom" && !/\/chat\/completions$/.test(provider.url) ? provider.url + "/chat/completions" : provider.url;
+  const data = await fetchJson(endpoint, {
     method: "POST",
     headers,
     body: JSON.stringify({ model: provider.model, messages, temperature: 0.25 })
@@ -165,7 +187,7 @@ async function handleChat(body) {
     "Respond conversationally in natural Syrian Arabic (Levantine, preferably Aleppine) when explaining or discussing. Keep technical terms and code accurate. If the user asks for code, provide the complete requested code without unnecessary explanation. Do not claim to have edited files, run tests, or completed actions unless tools actually did so.";
   let results = [];
   let successes = [];
-  for (let offset = 0; offset < ordered.length && successes.length < 2; offset += maxParallel) {
+  for (let offset = 0; offset < ordered.length; offset += maxParallel) {
     const batch = ordered.slice(offset, offset + maxParallel);
     const batchResults = await Promise.all(batch.map(async (provider) => {
       try {
@@ -190,7 +212,7 @@ async function handleChat(body) {
     const preferred = env.FORGE_SYNTHESIS_PROVIDER || successes[0].provider;
     const synthesizer = providers.find((provider) => provider.kind === "ollama" && successes.some((item) => item.provider === provider.id)) || providers.find((provider) => provider.id === preferred && successes.some((item) => item.provider === provider.id)) || providers.find((provider) => successes.some((item) => item.provider === provider.id));
     if (synthesizer) {
-      const combined = successes.map((item) => "## " + item.label + " (" + item.model + ")\n" + item.answer).join("\n\n");
+      const combined = successes.slice(0, 8).map((item) => "## " + item.label + " (" + item.model + ")\n" + item.answer.slice(0, 12000)).join("\n\n");
       try {
         answer = await askProvider(synthesizer, "Synthesize these independent AI responses into one high-quality answer. Resolve contradictions, preserve useful details, point out uncertainty, and do not invent facts.\n\nUSER REQUEST:\n" + prompt + "\n\nPROVIDER RESPONSES:\n" + combined, "You are the lead engineering reviewer for REDRO FORGE. Respond in natural Syrian Arabic for explanations. Compare model responses critically and produce one accurate, practical result.");
         synthesisProvider = synthesizer.id;
@@ -247,14 +269,87 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://" + host + ":" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
   if (req.method === "GET" && url.pathname === "/api/health") {
-    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token), licensingConfigured: Boolean(env.FORGE_LICENSE_PUBLIC_KEY) });
+    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: false, mixedProviderPricing: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token), licensingConfigured: Boolean(env.FORGE_LICENSE_PUBLIC_KEY) });
+  }
+  if (url.pathname === "/api/providers" && req.method === "GET") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    return send(res, 200, { providers: PROVIDER_CATALOG.map((item) => {
+      const current = providers.find((provider) => provider.id === item.id);
+      return { id: item.id, label: item.label, configured: Boolean(current && (current.kind === "ollama" ? current.enabled : current.key)), model: current?.model || item.model, kind: item.kind };
+    }) });
+  }
+  if (url.pathname === "/api/providers/config" && req.method === "POST") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    try {
+      const body = await readJson(req);
+      const item = PROVIDER_CATALOG.find((entry) => entry.id === body.providerId);
+      if (!item) return send(res, 400, { error: "Unknown provider." });
+      const values = {};
+      if (item.id === "ollama") {
+        values.OLLAMA_ENABLED = body.enabled === false ? "false" : "true";
+        if (typeof body.baseUrl === "string" && body.baseUrl.trim()) {
+          const localUrl = body.baseUrl.trim();
+          if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(localUrl)) return send(res, 400, { error: "Ollama must use a local localhost address." });
+          values.OLLAMA_BASE_URL = localUrl;
+        }
+      } else {
+        const apiKey = String(body.apiKey || "").trim();
+        if (!apiKey || apiKey.length > 4096 || /[\r\n]/.test(apiKey)) return send(res, 400, { error: "Enter a valid API key." });
+        values[item.env] = apiKey;
+        if (body.providerId === "custom") {
+          const endpoint = String(body.baseUrl || "").trim();
+          if (!/^https:\/\//i.test(endpoint) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(endpoint)) return send(res, 400, { error: "Custom API URL must use HTTPS or localhost." });
+          values.FORGE_CUSTOM_API_URL = endpoint;
+        }
+      }
+      if (typeof body.model === "string" && body.model.trim()) {
+        const model = body.model.trim();
+        if (model.length > 180 || /[\r\n]/.test(model)) return send(res, 400, { error: "Invalid model name." });
+        values["FORGE_MODEL_" + item.id.toUpperCase()] = model;
+        if (item.id === "ollama") values.OLLAMA_MODEL = model;
+        if (item.id === "custom") values.FORGE_CUSTOM_MODEL = model;
+      }
+      const envPath = path.join(serverDir, ".env");
+      let lines = [];
+      try { lines = (await readFile(envPath, "utf8")).split(/\r?\n/); } catch {}
+      for (const [key, value] of Object.entries(values)) {
+        const line = key + "=" + value;
+        const index = lines.findIndex((entry) => entry.startsWith(key + "="));
+        if (index >= 0) lines[index] = line;
+        else lines.push(line);
+        process.env[key] = value;
+      }
+      await writeFile(envPath, lines.filter(Boolean).join("\n") + "\n", { mode: 0o600 });
+      reloadProviders();
+      return send(res, 200, { ok: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })) });
+    } catch (error) {
+      return send(res, 400, { error: String(error.message || "Could not save provider settings").slice(0, 300) });
+    }
+  }
+  if (url.pathname === "/api/providers/test" && req.method === "POST") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    try {
+      const body = await readJson(req);
+      const provider = enabledProviders().find((item) => item.id === body.providerId);
+      if (!provider) return send(res, 404, { error: "Provider is not configured." });
+      const answer = await askProvider(provider, "Reply with exactly: REDRO FORGE CONNECTION OK", "You are a connection test. Reply with the exact requested phrase.");
+      return send(res, 200, { ok: true, provider: provider.id, model: provider.model, answer: answer.slice(0, 120) });
+    } catch (error) {
+      return send(res, 502, { error: String(error.message || "Provider test failed").slice(0, 300) });
+    }
   }
   if (req.method === "GET" && url.pathname === "/api/license/verify") {
     if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { valid: false, error: "Local access token required" });
     const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
     return send(res, checked.valid ? 200 : 403, checked.valid ? { valid: true, license: checked.license } : { valid: false, error: checked.reason });
   }
-  if (url.pathname !== "/api/chat" && url.pathname !== "/api/pdf/convert") return send(res, 404, { error: "Not found" });
+  if (url.pathname !== "/api/chat" && url.pathname !== "/api/pdf/convert" && url.pathname !== "/api/build") return send(res, 404, { error: "Not found" });
   if (url.pathname === "/api/pdf/convert" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   if (url.pathname === "/api/chat" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   if (url.pathname === "/api/pdf/convert") {
@@ -277,6 +372,46 @@ const server = http.createServer(async (req, res) => {
       return res.end(converted.buffer);
     } catch (error) {
       return send(res, error.message === "REQUEST_TOO_LARGE" ? 413 : 422, { error: String(error.message || "PDF conversion failed").slice(0, 400) });
+    }
+  }
+  if (url.pathname === "/api/build" && req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  if (url.pathname === "/api/build" && req.method === "POST") {
+    if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
+    const checked = verifyLicenseToken(req.headers["x-forge-license"], env.FORGE_LICENSE_PUBLIC_KEY || "");
+    if (!checked.valid || !checked.license.features.includes("forge")) return send(res, 403, { error: checked.reason || "A valid REDRO FORGE license is required." });
+    if (!allowedRate(req)) return send(res, 429, { error: "Local request limit reached. Try again in one minute." });
+    try {
+      const body = await readJson(req);
+      const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+      if (!prompt || prompt.length > 30000) return send(res, 400, { error: "Prompt must contain 1–30000 characters." });
+      const active = enabledProviders().filter((provider) => (providerCooldowns.get(provider.id) || 0) <= Date.now());
+      if (!active.length) return send(res, 503, { error: "لا يوجد مزوّد AI متاح حالياً. أضف مفاتيح API أو انتظر انتهاء التهدئة." });
+      const name = String(body.projectName || "REDRO-FORGE-APP").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "REDRO-FORGE-APP";
+      const buildAskProvider = async (provider, task, system) => {
+        try {
+          const answer = await askProvider(provider, task, system);
+          providerCooldowns.delete(provider.id);
+          return answer;
+        } catch (error) {
+          providerCooldowns.set(provider.id, Date.now() + providerCooldownMs(error));
+          throw error;
+        }
+      };
+      const result = await buildApplication({ prompt, projectName: name, providers: active, askProvider: buildAskProvider });
+      res.writeHead(200, {
+        "Content-Type": "application/zip",
+        "Content-Length": result.archive.length,
+        "Content-Disposition": "attachment; filename=" + name + ".zip",
+        "Cache-Control": "no-store",
+        "X-Forge-Build-Lead": result.lead,
+        "X-Forge-Build-Files": String(result.files.length),
+        "X-Forge-Build-Reviewers": String(result.reviewers.filter((item) => !item.error).length),
+        "X-Forge-Build-ReviewAttempts": String(result.reviewers.length),
+        "X-Forge-Build-Issues": String(result.issueCount)
+      });
+      return res.end(result.archive);
+    } catch (error) {
+      return send(res, 502, { error: String(error.message || "Application build failed").slice(0, 500) });
     }
   }
   if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
