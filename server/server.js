@@ -53,6 +53,7 @@ function cors(req, res) {
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Forge-License");
+  res.setHeader("Access-Control-Expose-Headers", "Content-Disposition, X-Forge-Build-Lead, X-Forge-Build-Files, X-Forge-Build-Reviewers, X-Forge-Build-Issues, X-Forge-Pages, X-Forge-OCR-Pages");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   return true;
 }
