@@ -73,7 +73,7 @@ export async function buildApplication({ prompt, projectName, providers, askProv
     const results = await Promise.all(batch.map(async (provider) => {
       try {
         const excerpt = files.map((file) => "FILE: " + file.path + "\n" + file.content.slice(0, 10000)).join("\n\n");
-        const review = await askProvider(provider, "Review this generated application for critical bugs, missing required functionality, broken imports, security issues, and run failures. Return ONLY JSON: {\"issues\":[{\"file\":\"path\",\"problem\":\"specific issue\",\"fix\":\"concrete correction\"}]}. If no critical issues, return {\"issues\":[]} .\\n\\n" + excerpt, "You are an independent code reviewer. Be strict and report only actionable defects.");
+        const review = await askProvider(provider, "Review this generated application for critical bugs, missing required functionality, broken imports, security issues, and run failures. Return ONLY JSON: {\"issues\":[{\"file\":\"path\",\"problem\":\"specific issue\",\"fix\":\"concrete correction\"}]}. If no critical issues, return {\"issues\":[]} .\n\n" + excerpt, "You are an independent code reviewer. Be strict and report only actionable defects.");
         const parsed = parseJsonObject(review);
         return { provider: provider.id, issues: Array.isArray(parsed.issues) ? parsed.issues.slice(0, 12) : [] };
       } catch (error) {
