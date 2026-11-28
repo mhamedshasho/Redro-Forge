@@ -15,15 +15,20 @@ One personal AI workspace that can coordinate multiple free-tier hosted APIs and
 7. If all providers are temporarily unavailable, the PWA retains the prompt locally and retries after the cooldown; it resumes on the next app launch.
 8. No provider is treated as authoritative. The result should be checked and tested.
 
-## Initial provider adapters
+## Provider adapters
 
-- Google Gemini API
-- Groq API
-- OpenRouter API
-- Cerebras API
-- Ollama local runtime
+The provider catalog supports OpenAI, Anthropic, Google Gemini, Groq, OpenRouter, Cerebras, Mistral, DeepSeek, Together AI, Fireworks AI, SambaNova, NVIDIA NIM, Hugging Face, xAI, Perplexity, Cohere, Ollama, and custom OpenAI-compatible endpoints. Provider model names can be overridden. The in-app provider manager saves credentials only on the local server and supports a live connection test.
 
-Hosted adapters are pinned to the provider free-tier routes; Ollama is local. No paid model selection is implemented. Free-tier quotas, account eligibility, and model availability may change. The app cannot control billing settings on a third-party account; configure each provider account to prevent paid usage.
+No claim is made that every provider is free. Some APIs require billing, have trial quotas, or change model availability. The router never bypasses provider quotas or billing limits.
+
+## Collaborative build pipeline
+
+1. A build request is sent to the lead configured model, with Ollama preferred when enabled.
+2. The lead model returns a structured multi-file source project, not a prose plan.
+3. Every other configured provider reviews the generated files in bounded parallel batches.
+4. Review findings are consolidated and sent back to the lead model for one repair pass.
+5. The final source files are validated for safe relative paths, file count, and size, then packaged into a ZIP download.
+6. Generated projects are not automatically executed. Users must review and test them before production use.
 
 ## Why the local bridge exists
 
