@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "REDRO FORGE",
+  "short_name": "FORGE",
+  "description": "Personal application building workspace by Redro",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101012",
+  "theme_color": "#111114",
+  "icons": [
+    {
+      "src": "./assets/forge-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

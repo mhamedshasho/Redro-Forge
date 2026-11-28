@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111114">
+  <meta name="description" content="REDRO FORGE — مساحة تطوير تطبيقات مدعومة بالذكاء الاصطناعي">
+  <title>REDRO FORGE</title>
+  <link rel="icon" href="./assets/forge-mark.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><span>R</span><i></i></div>
+        <div><strong>REDRO <b>FORGE</b></strong><small>PERSONAL BUILD STUDIO</small></div>
+        <button class="icon-btn mobile-close" id="closeSidebar" aria-label="إغلاق القائمة">×</button>
+      </div>
+      <button class="new-project" id="newProject"><span>＋</span> مشروع جديد</button>
+      <div class="side-label">مساحة العمل</div>
+      <button class="nav-item active" data-view="workspace"><span>⌘</span> المحادثة</button>
+      <button class="nav-item" data-view="projects"><span>▦</span> مشاريعي <em id="projectCount">0</em></button>
+      <button class="nav-item" data-view="converter"><span>⇄</span> تحويل الملفات</button>
+      <div class="side-label project-label">المشاريع الأخيرة</div>
+      <div class="project-list" id="projectList"><div class="empty-side">لا توجد مشاريع بعد</div></div>
+      <div class="sidebar-bottom">
+        <div class="status-card"><span class="status-dot"></span><div><strong>وكيل مُدار + محلي</strong><small>مساعدك الشخصي</small></div></div>
+        <div class="user-chip"><div class="avatar">R</div><div><strong>Redro Workspace</strong><small>مساحة شخصية</small></div><span class="more">•••</span></div>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="openSidebar" aria-label="فتح القائمة">☰</button>
+        <div class="breadcrumb"><span>REDRO FORGE</span><i>/</i><strong id="crumb">مساحة العمل</strong></div>
+        <div class="top-actions"><span class="local-pill" id="aiStatusPill"><i></i> AGENT CHECKING</span><button class="secondary-btn" id="installApp" type="button" hidden>تثبيت التطبيق</button><button class="icon-btn" id="languageToggle" aria-label="Switch language" hidden>EN</button></div>
+      </header>
+      <section class="view active" id="workspaceView">
+        <div class="welcome">
+          <div class="eyebrow"><span></span> YOUR PERSONAL ENGINEERING SPACE</div>
+          <h1>حوّل فكرتك إلى<br><span>مشروع حقيقي.</span></h1>
+          <p>اكتب ما تريده كما تحكي مع مساعدك. سيقرأ الملفات عند الحاجة، وينفذ ما يستطيع، ثم يخبرك بوضوح بما تم وما لم يتم.</p>
+          <div class="quick-chips"><button data-prompt="أريد بناء تطبيق إدارة مهام يعمل دون إنترنت">تطبيق دون إنترنت <span>↗</span></button><button data-prompt="أريد بناء تطبيق Android مع لوحة تحكم">تطبيق Android <span>↗</span></button><button data-prompt="أريد بناء موقع ويب متجاوب">موقع ويب <span>↗</span></button></div>
+        </div>
+        <div class="chat-output" id="chatOutput" aria-live="polite"></div><div class="composer-wrap">
+          <div class="composer">
+            <textarea id="promptInput" rows="2" placeholder="صف فكرتك بالتفصيل... ما المشكلة التي تريد حلها؟"></textarea>
+            <div class="composer-footer"><div class="composer-hints"><span class="spark">✳</span> وكيل مُدار <span class="hint-sep">·</span> يقرأ وينفذ ويفحص بصدق</div><div class="composer-controls"><button class="voice-btn" id="voiceInput" type="button" aria-label="إملاء صوتي" title="إملاء صوتي">🎙️</button><button class="voice-btn" id="voiceOutput" type="button" aria-label="تشغيل أو إيقاف الإجابة الصوتية" aria-pressed="false" title="الإجابة الصوتية">🔈</button><button class="voice-btn voice-stop" id="voiceStop" type="button" aria-label="إيقاف الصوت" title="إيقاف الصوت">■</button><button class="send-btn" id="sendPrompt" aria-label="إرسال">↑</button></div></div>
+          </div>
+          <div class="composer-note">Enter للإرسال · Shift + Enter لسطر جديد</div>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card"><div class="feature-icon">⌘</div><strong>فهم المتطلبات</strong><p>تحويل الفكرة إلى مواصفات واضحة قبل كتابة الكود.</p></article>
+          <article class="feature-card"><div class="feature-icon">⚙</div><strong>اختيار التقنية</strong><p>اختيار الأدوات المناسبة حسب نوع المشروع والجهاز.</p></article>
+          <article class="feature-card"><div class="feature-icon">⟳</div><strong>اختبار وإصلاح</strong><p>خطة لاختبار التطبيق ومعالجة الأخطاء بشكل متكرر.</p></article>
+        </div>
+        <div class="notice"><span>ⓘ</span><p><strong>قاعدة REDRO:</strong> لن يدّعي المساعد قراءة ملف أو تنفيذ تعديل أو نجاح فحص لم يحدث فعلاً. إذا توقفت خدمة الوكيل، سيقول ذلك بوضوح ويترك المخطط المحلي متاحاً.</p></div>
+      </section>
+      <section class="view" id="projectsView">
+        <div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h2>مشاريعي</h2><p>المشاريع المحفوظة على هذا المتصفح.</p></div><div class="page-actions"><button class="secondary-btn" id="exportAll">تصدير نسخة</button><button class="secondary-btn" id="importAll">استيراد</button><input id="importFile" type="file" accept="application/json,.json" hidden><button class="primary-btn" id="newProjectAlt">＋ مشروع جديد</button></div></div>
+        <div class="projects-grid" id="projectsGrid"><div class="projects-empty"><span>▦</span><strong>مساحة العمل فارغة</strong><p>أنشئ أول مشروع وابدأ بتنظيم فكرتك.</p><button class="primary-btn" id="emptyCreate">إنشاء مشروع</button></div></div>
+      </section>
+      <section class="view" id="converterView">
+        <div class="page-heading"><div><div class="eyebrow">LOCAL FILE TOOLS</div><h2>تحويل الملفات</h2><p>تحويل محلي على جهازك دون رفع ملفاتك إلى مواقع خارجية.</p></div></div>
+        <section class="converter-panel">
+          <div class="converter-drop" id="converterDrop">
+            <div class="converter-icon">⇄</div>
+            <strong>اختر ملفاً للتحويل</strong>
+            <p>اسحب الملف هنا أو اختره من جهازك</p>
+            <input id="convertFile" type="file" accept=".pdf,application/pdf,.txt,.md,.markdown,.json,.csv,.tsv,.html,.htm,.png,.jpg,.jpeg,.webp,.bmp,.gif,.avif,image/*,text/*,application/json">
+            <label class="primary-btn" for="convertFile">اختيار ملف</label>
+            <div class="converter-file" id="converterFileName">لم يتم اختيار ملف</div>
+          </div>
+          <div class="converter-options">
+            <div><label for="convertFormat">صيغة الإخراج</label><select id="convertFormat" disabled><option value="">اختر الملف أولاً</option></select></div>
+            <div><label for="convertQuality">جودة الصور</label><select id="convertQuality"><option value="0.92">عالية</option><option value="0.78">متوسطة</option><option value="0.6">منخفضة</option></select></div>
+          </div>
+          <button class="primary-btn converter-action" id="runConversion" disabled>تحويل وتنزيل الملف</button>
+          <div class="converter-status" id="converterStatus">يدعم تحويل الصور والملفات النصية، وتحويل PDF إلى Word قابل للتحرير أو TXT مع OCR عربي وإنجليزي. تحويل PDF يتم عبر خادم REDRO المُدار ولا يحتاج منك إلى ترخيص أو رمز وصول.</div>
+        </section>
+        <section class="converter-support">
+          <h3>الصيغ المدعومة حالياً</h3>
+          <div class="format-chips"><span>PNG</span><span>JPG</span><span>WebP</span><span>TXT</span><span>MD</span><span>JSON</span><span>CSV</span><span>TSV</span><span>HTML</span><span>PDF → DOCX</span><span>PDF → TXT</span><span>OCR عربي + English</span></div>
+          <p>تحويل الصور والملفات النصية داخل المتصفح، وتحويل PDF عبر خادم REDRO. ملفات PDF تُرسل إلى خادم المشروع أثناء التحويل؛ لا نرسلها إلى مزود ذكاء اصطناعي. ملفات DOCX وXLSX وPPTX كمدخلات تحتاج محركات إضافية.</p>
+        </section>
+      </section>
+      <section class="view" id="projectView">
+        <div class="project-detail-head"><button class="back-btn" id="backProjects">← كل المشاريع</button><span class="project-tag">PROJECT WORKSPACE</span></div>
+        <div class="page-heading"><div><div class="eyebrow">PROJECT OVERVIEW</div><h2 id="detailTitle">مشروع جديد</h2><p id="detailDate"></p></div><div class="page-actions"><button class="primary-btn" id="generatePrototype">إنشاء نموذج أولي</button><button class="danger-btn" id="deleteProject">حذف المشروع</button></div></div>
+        <div class="project-info-grid"><article><small>الحالة</small><strong><i class="status-dot"></i> قيد التخطيط</strong></article><article><small>طريقة التخزين</small><strong>هذا المتصفح فقط</strong></article><article><small>النموذج الأولي</small><strong>إنشاء وتنزيل متاح</strong></article></div><section class="requirements-panel"><div class="requirements-heading"><div><div class="eyebrow">PROJECT BRIEF</div><h3>متطلبات المشروع</h3><p>دوّن الفكرة والوظائف المطلوبة والقرارات المهمة. تُحفظ محلياً على هذا الجهاز.</p></div><button class="secondary-btn" id="exportProject">تصدير المشروع</button></div><textarea id="projectRequirements" rows="9" maxlength="100000" placeholder="ما فكرة المشروع؟ من سيستخدمه؟ ما الوظائف المطلوبة؟ هل يعمل دون إنترنت؟"></textarea><div class="requirements-footer"><span id="requirementsStatus">غير محفوظ</span><button class="primary-btn" id="saveRequirements">حفظ المتطلبات</button></div></section>
+        <div class="notice"><span>ⓘ</span><p>بيانات المشروع الوصفية محفوظة محلياً في هذا المتصفح. لا تضع كلمات مرور أو مفاتيح API أو بيانات حساسة هنا. المزامنة السحابية والنسخ الاحتياطي لم تتم إضافتهما بعد.</p></div>
+      </section>
+      <footer class="footer"><span>REDRO FORGE <b>·</b> EARLY FOUNDATION</span><span>BUILT FOR CREATORS <i>✳</i></span></footer>
+    </main>
+  </div>
+  <dialog id="projectDialog" class="modal">
+    <form method="dialog" id="projectForm">
+      <div class="modal-top"><span class="eyebrow">NEW WORKSPACE</span><button class="icon-btn" value="cancel" aria-label="إغلاق">×</button></div>
+      <h3>مشروع جديد</h3><p>ابدأ بتسمية مشروعك. يمكنك تعديل الاسم لاحقاً.</p>
+      <label for="projectName">اسم المشروع</label><input id="projectName" maxlength="60" required placeholder="مثال: Redro Tasks">
+      <div class="modal-actions"><button class="secondary-btn" value="cancel">إلغاء</button><button class="primary-btn" id="createProject" value="default">إنشاء المشروع</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
