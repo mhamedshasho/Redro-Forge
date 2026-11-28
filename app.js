@@ -433,7 +433,7 @@ function buildOfflinePlan(prompt) {
       "5. اختبار الاستخدام على شاشة هاتف صغيرة.",
       "6. إضافة التصدير والاستيراد قبل اعتماد النسخة.",
       "",
-      "مهم: هذا مخطط أولي أنشأه محرك التخطيط المدمج ويعمل دون إنترنت. لم يتم توليد ملفات كود أو تنفيذ بناء فعلي بعد؛ توليد الكود بالذكاء الاصطناعي يحتاج محرك استدلال متاحاً."
+      "تم إنشاء تطبيق أولي فعلي قابل للتشغيل كملف HTML مستقل، ويمكن فتحه مباشرة على الهاتف أو الحاسوب دون خادم أو اتصال إنترنت. هذا بناء محلي قائم على قوالب وقواعد المشروع، وليس توليداً حراً بالذكاء الاصطناعي."
     ].join("\n")
   };
 }
@@ -453,8 +453,10 @@ function runOfflinePlanner(prompt) {
     return;
   }
   renderProjects();
-  addChatMessage("assistant", plan.answer);
-  notify("تم إنشاء مخطط المشروع وحفظه");
+  activeProjectId = project.id;
+  generateOfflinePrototype();
+  addChatMessage("assistant", plan.answer + "\n\nتم تنزيل تطبيق HTML مستقل قابل للتشغيل. افتح الملف الذي تم تنزيله وابدأ الاستخدام مباشرة.");
+  notify("تم إنشاء التطبيق وحفظ المشروع وتنزيل الملف");
 }
 
 const PENDING_TASK_KEY = "redro-forge-pending-task-v1";
@@ -812,10 +814,9 @@ async function runFileConversion() {
     const ext = fileExtension(file.name);
     let blob;
     if (ext === "pdf" || file.type === "application/pdf") {
-      if (!localAiToken || !localAiLicense) throw new Error("فعّل ترخيص REDRO FORGE أولاً من شاشة التفعيل.");
       const response = await fetch(LOCAL_AI_URL + "/api/pdf/convert?format=" + encodeURIComponent(target) + "&ocr=auto&languages=ara%2Beng", {
         method: "POST",
-        headers: { Authorization: "Bearer " + localAiToken, "X-Forge-License": localAiLicense, "Content-Type": "application/pdf" },
+        headers: { "Content-Type": "application/pdf" },
         body: file
       });
       if (!response.ok) {
