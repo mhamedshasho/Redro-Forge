@@ -8,13 +8,13 @@ import { verifyLicenseToken } from "./license.js";
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
 try {
   const envFile = await readFile(path.join(serverDir, ".env"), "utf8");
-  for (const line of envFile.split(/\\r?\\n/)) {
+  for (const line of envFile.split(/\r?\n/)) {
     const entry = line.trim();
     if (!entry || entry.startsWith("#")) continue;
     const separator = entry.indexOf("=");
     if (separator < 1) continue;
     const key = entry.slice(0, separator).trim();
-    const value = entry.slice(separator + 1).trim().replace(/^([\"'])(.*)\\1$/, "$2");
+    const value = entry.slice(separator + 1).trim().replace(/^([\"'])(.*)\1$/, "$2");
     if (key && process.env[key] === undefined) process.env[key] = value;
   }
 } catch {}
