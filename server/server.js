@@ -269,7 +269,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://" + host + ":" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
   if (req.method === "GET" && url.pathname === "/api/health") {
-    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token), licensingConfigured: Boolean(env.FORGE_LICENSE_PUBLIC_KEY) });
+    return send(res, 200, { ok: true, service: "REDRO FORGE Local AI", freeTierOnly: false, mixedProviderPricing: true, providers: enabledProviders().map(({ id, label, model }) => ({ id, label, model })), authorized: Boolean(token && req.headers.authorization === "Bearer " + token), licensingConfigured: Boolean(env.FORGE_LICENSE_PUBLIC_KEY) });
   }
   if (url.pathname === "/api/providers" && req.method === "GET") {
     if (!token || req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: "Local access token required" });
