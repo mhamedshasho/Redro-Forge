@@ -10,6 +10,8 @@
 - Browser Relay between the managed agent server, browser, and local Desktop Agent.
 - Desktop tools for workspace listing, file reading, guarded file writing, and allowlisted npm tasks.
 - Visible user confirmation before running build/test/lint tasks.
+- Short-lived desktop relay session token; polling and result submission require session authentication.
+- Visible confirmation before each laptop file write.
 - Desktop connection panel with endpoint and local token fields.
 
 ## Desktop Agent setup
@@ -31,7 +33,7 @@ Then use the Desktop connection panel in the deployed Forge UI.
 
 ## Verification still required
 
-The repository changes are committed, but an end-to-end browser-to-laptop test has not been run from the user's laptop. Verify:
+The repository changes are committed, but an end-to-end browser-to-laptop test has not been run from the user's laptop. The latest relay session-token and write-confirmation changes also need a deployment smoke test. Verify:
 - Desktop Agent starts on Windows and reports /health.
 - Browser CORS succeeds with the exact deployed Forge origin.
 - Local-network access permission is granted by the browser if requested.
