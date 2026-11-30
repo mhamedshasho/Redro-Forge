@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile, readdir, stat, access } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { modelCandidates, isRetryableModelError } from "./model-router.js";
 
 const execFileAsync = promisify(execFile);
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
@@ -507,28 +508,39 @@ function safeHistory(history) {
   return history.slice(-10).filter((message) => ["user", "assistant"].includes(message?.role) && typeof message.content === "string").map((message) => ({ role: message.role, content: message.content.slice(0, 12000) }));
 }
 
-async function callLlm(messages, tools = toolDefinitions) {
+async function callLlm(messages, tools = toolDefinitions, models = []) {
   if (!platformApiUrl || !platformApiKey) throw Object.assign(new Error("خدمة الذكاء المُدارة غير متاحة في بيئة الخادم الحالية"), { status: 503, code: "MANAGED_LLM_UNAVAILABLE" });
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
-  try {
-    const response = await fetch(platformApiUrl + "/v1/chat/completions", {
-      method: "POST",
-      signal: controller.signal,
-      headers: { Authorization: "Bearer " + platformApiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ messages, tools, tool_choice: "auto", temperature: 0.2 })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.error) {
-      const message = data.error?.message || data.error || "خدمة الذكاء المُدارة أعادت خطأ";
-      throw Object.assign(new Error(String(message).slice(0, 500)), { status: response.status || 502 });
+  const candidates = models.length ? models : [""];
+  let lastError;
+  for (let index = 0; index < candidates.length; index++) {
+    const model = candidates[index];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+    try {
+      const payload = { messages, tools, tool_choice: "auto", temperature: 0.2 };
+      if (model) payload.model = model;
+      const response = await fetch(platformApiUrl + "/v1/chat/completions", {
+        method: "POST",
+        signal: controller.signal,
+        headers: { Authorization: "Bearer " + platformApiKey, "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.error) {
+        const message = data.error?.message || data.error || "خدمة الذكاء المُدارة أعادت خطأ";
+        throw Object.assign(new Error(String(message).slice(0, 500)), { status: response.status || 502 });
+      }
+      const choice = data.choices?.[0];
+      if (!choice?.message) throw new Error("لم تصل رسالة صالحة من نموذج الذكاء الاصطناعي");
+      return choice.message;
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableModelError(error) || index === candidates.length - 1) throw error;
+    } finally {
+      clearTimeout(timer);
     }
-    const choice = data.choices?.[0];
-    if (!choice?.message) throw new Error("لم تصل رسالة صالحة من نموذج الذكاء الاصطناعي");
-    return choice.message;
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastError || new Error("تعذر الوصول إلى نماذج الذكاء الاصطناعي");
 }
 
 function operationLabel(name) {
@@ -539,9 +551,10 @@ async function runAgent(prompt, history, desktopSessionId) {
   const state = { readFiles: new Map(), desktopReadFiles: new Map(), writtenFiles: new Set(), operations: [] };
   const activeTools = desktopSessions.has(desktopSessionId) ? [...toolDefinitions, ...desktopToolDefinitions] : toolDefinitions;
   const messages = [{ role: "system", content: systemPrompt + (activeTools.length > toolDefinitions.length ? "\nخدمة لابتوب المستخدم متصلة. يمكنك استخدام أدوات desktop_* عند طلب العمل على جهازه، مع احترام موافقته." : "\nلا توجد خدمة لابتوب متصلة؛ لا تدّعِ القدرة على الوصول إلى جهاز المستخدم." ) }, ...safeHistory(history), { role: "user", content: prompt }];
+  const routing = modelCandidates(prompt);
   let toolCalls = 0;
   for (let round = 0; round < maxToolRounds; round++) {
-    const assistant = await callLlm(messages, activeTools);
+    const assistant = await callLlm(messages, activeTools, routing.models);
     const calls = Array.isArray(assistant.tool_calls) ? assistant.tool_calls : [];
     messages.push({ role: "assistant", content: assistant.content || null, ...(calls.length ? { tool_calls: calls } : {}) });
     if (!calls.length) {
