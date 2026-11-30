@@ -178,7 +178,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/system/diagnostics") {
       return send(res, 200, await readWindowsDiagnostics());
     }
-    if (req.method === "GET" && url.pathname === "/workspace")
+    if (req.method === "GET" && url.pathname === "/workspace") {
       return send(res, 200, { ok: true, workspace: WORKSPACE, entries: await listDirectory(url.searchParams.get("path") || ".") });
     }
     if (req.method === "POST" && url.pathname === "/files/read") {
