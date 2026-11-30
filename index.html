@@ -53,6 +53,12 @@
             <div class="desktop-fields"><label>عنوان الخدمة<input id="desktopUrl" type="url" value="http://127.0.0.1:4317" autocomplete="url" spellcheck="false"></label><label>رمز الاتصال السري<input id="desktopToken" type="password" placeholder="ألصق الرمز الذي ضبطته على اللابتوب" autocomplete="off"></label></div>
             <div class="desktop-actions"><button class="primary-btn" id="connectDesktop" type="button">اتصال باللابتوب</button><button class="secondary-btn" id="disconnectDesktop" type="button" disabled>قطع الاتصال</button></div>
             <div class="desktop-actions"><button class="secondary-btn" id="desktopDiagnostics" type="button" disabled>فحص اللابتوب</button></div>
+            <div class="desktop-actions power-actions">
+              <button class="secondary-btn" id="powerShutdown" type="button" disabled>إيقاف التشغيل</button>
+              <button class="secondary-btn" id="powerRestart" type="button" disabled>إعادة التشغيل</button>
+              <button class="secondary-btn" id="powerCancel" type="button" disabled>إلغاء الأمر المجدول</button>
+            </div>
+            <p class="desktop-help" id="desktopPowerStatus" role="status" aria-live="polite">أوامر الطاقة تتطلب اتصال Desktop Agent وموافقة صريحة قبل التنفيذ.</p>
             <pre class="desktop-diagnostics" id="desktopDiagnosticsOutput" hidden></pre>
             <p class="desktop-help" id="desktopHelp">شغّل Desktop Agent على اللابتوب أولاً. لا تضع الرمز في مستودع GitHub ولا تشاركه.</p>
           </section>
