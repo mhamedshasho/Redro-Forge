@@ -132,7 +132,7 @@ async function readWindowsDiagnostics() {
     "$network = @(Get-NetAdapter -ErrorAction SilentlyContinue | Select-Object Name,InterfaceDescription,Status,LinkSpeed)",
     "[pscustomobject]@{ computer=$cs.Name; manufacturer=$cs.Manufacturer; model=$cs.Model; os=$os.Caption; version=$os.Version; build=$os.BuildNumber; architecture=$os.OSArchitecture; lastBoot=$os.LastBootUpTime; cpu=$cpu; memoryGB=[math]::Round($cs.TotalPhysicalMemory/1GB,1); disks=$disks; displays=$display; network=$network } | ConvertTo-Json -Depth 5 -Compress"
   ].join("; ");
-  const { stdout } = await execFileAsync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], {
+  const { stdout } = await execFileAsync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
     timeout: 15000,
     maxBuffer: 256 * 1024,
     windowsHide: true,
