@@ -6,7 +6,7 @@ This directory contains the first native Windows application shell for Windows 1
 
 The app is a visible .NET 8 Windows Forms foundation. It does not pair with a phone, open a network listener, connect to a signaling server, execute remote power actions, capture the desktop, or inject input.
 
-The security layer defines separate ViewScreen, ControlInput, and PowerActions capabilities, time-limited grants (maximum 15 minutes), a local Yes/No approval prompt, and a local JSONL audit trail under %LOCALAPPDATA%\\Redro\\Forge\\Logs. Closing the app revokes in-memory grants. A standalone pairing-code primitive generates an eight-digit code, stores only a salted SHA-256 hash in memory, expires after two minutes, allows at most five failed attempts, and consumes the code on successful validation. It is not connected to a phone or signaling server yet and does not establish a remote session or authorize any operation.
+The security layer defines separate ViewScreen, ControlInput, and PowerActions capabilities, time-limited grants (maximum 15 minutes), a local Yes/No approval prompt, and a local JSONL audit trail under %LOCALAPPDATA%\\Redro\\Forge\\Logs. Closing the app revokes in-memory grants. `Security/OneTimePairingCodeService.cs` generates an eight-digit code with a cryptographically secure random generator, stores only a salted SHA-256 hash in memory, expires after two minutes, allows at most five failed attempts, compares hashes in constant time, and consumes the code on successful validation. The code service is not connected to a phone, UI, or signaling server; it does not establish a remote session or authorize any operation.
 
 ## Build
 
