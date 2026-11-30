@@ -931,6 +931,10 @@ async function desktopExecuteJob(config, job) {
     return await desktopLocalRequest(config, "/files/read", { method: "POST", body: JSON.stringify({ path: args.path }) });
   }
   if (job.action === "desktop_write_file") {
+    const path = String(args.path || "");
+    if (!window.confirm("سيتم إنشاء أو تعديل الملف التالي داخل مساحة العمل المحلية:\n" + path + "\n\nتأكد أنك طلبت هذا التعديل وتريد تطبيقه. هل توافق؟")) {
+      return { ok: false, error: "رفض المستخدم تعديل الملف" };
+    }
     return await desktopLocalRequest(config, "/files/write", {
       method: "POST",
       body: JSON.stringify({ path: args.path, content: args.content, expectedSha256: args.expectedSha256 })
