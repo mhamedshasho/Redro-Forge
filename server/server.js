@@ -30,7 +30,7 @@ setInterval(() => {
   for (const [id, job] of desktopJobs) if (now - job.createdAt > 120000) { desktopJobs.delete(id); job.resolve({ ok: false, error: "انتهت صلاحية طلب اللابتوب" }); }
 }, 60000).unref?.();
 const desktopToolDefinitions = [
-  { type: "function", function: { name: "desktop_list_files", description: "استعرض ملفات ومجلدات مساحة العمل المحددة على لابتوب المستخدم عبر Desktop Agent المتصل.", parameters: { type: "object", properties: { path: { type: "string", description: "مسار مجلد نسبي، الافتراضي ." } }, additionalProperties: false } } },
+  { type: "function", function: { name: "desktop_system_diagnostics", description: "اقرأ معلومات النظام والأجهزة على لابتوب Windows 10/11 للعرض والتشخيص فقط، دون تغيير الإعدادات.", parameters: { type: "object", properties: {}, additionalProperties: false } } },\n  { type: "function", function: { name: "desktop_list_files", description: "استعرض ملفات ومجلدات مساحة العمل المحددة على لابتوب المستخدم عبر Desktop Agent المتصل.", parameters: { type: "object", properties: { path: { type: "string", description: "مسار مجلد نسبي، الافتراضي ." } }, additionalProperties: false } } },
   { type: "function", function: { name: "desktop_read_file", description: "اقرأ ملفاً نصياً من لابتوب المستخدم. يجب قراءة الملف قبل تعديله.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false } } },
   { type: "function", function: { name: "desktop_write_file", description: "أنشئ ملفاً أو عدّل ملفاً على لابتوب المستخدم. للملفات الموجودة يجب تمرير expectedSha256 من نتيجة القراءة السابقة.", parameters: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, expectedSha256: { type: "string" } }, required: ["path", "content"], additionalProperties: false } } },
   { type: "function", function: { name: "desktop_run_task", description: "شغّل npm script محدداً على لابتوب المستخدم. المتاح build أو test أو lint فقط، وسيظهر تأكيد للمستخدم قبل التنفيذ.", parameters: { type: "object", properties: { task: { type: "string", enum: ["build", "test", "lint"] } }, required: ["task"], additionalProperties: false } } }
@@ -490,7 +490,7 @@ async function executeTool(name, args, state, desktopSessionId) {
     if (args.expectedSha256 && state.desktopReadFiles.get(args.path) !== args.expectedSha256) throw new Error("يجب قراءة الملف على اللابتوب في المهمة الحالية قبل تعديله، واستخدام بصمة القراءة نفسها.");
     return requestDesktopTool(desktopSessionId, name, args);
   }
-  if (name === "desktop_list_files" || name === "desktop_run_task") return requestDesktopTool(desktopSessionId, name, args);
+  if (name === "desktop_list_files" || name === "desktop_run_task" || name === "desktop_system_diagnostics") return requestDesktopTool(desktopSessionId, name, args);
   throw new Error("أداة غير معروفة: " + name);
 }
 
