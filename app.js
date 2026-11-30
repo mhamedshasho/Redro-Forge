@@ -890,7 +890,7 @@ function desktopSetState(connected, message) {
     state.classList.toggle("online", connected);
   }
   if ($("connectDesktop")) $("connectDesktop").disabled = connected;
-  if ($("disconnectDesktop")) $("disconnectDesktop").disabled = !connected;
+  if ($("disconnectDesktop")) $("disconnectDesktop").disabled = !connected;\n  if ($("desktopDiagnostics")) $("desktopDiagnostics").disabled = !connected;
   if ($("desktopHelp") && message) $("desktopHelp").textContent = message;
 }
 
@@ -1011,14 +1011,14 @@ async function connectDesktop() {
   }
 }
 
-function disconnectDesktop() {
+async function runDesktopDiagnostics() {\n  const button = $("desktopDiagnostics");\n  const output = $("desktopDiagnosticsOutput");\n  if (!desktopSessionId || !desktopSessionToken) return;\n  button.disabled = true;\n  output.hidden = false;\n  output.textContent = "جارٍ جمع معلومات Windows للقراءة فقط...";\n  try {\n    const result = await desktopLocalRequest(desktopConfig(), "/system/diagnostics");\n    output.textContent = JSON.stringify(result.diagnostics, null, 2);\n  } catch (error) {\n    output.textContent = "تعذر الفحص: " + (error.message || "خطأ غير معروف");\n  } finally {\n    button.disabled = false;\n  }\n}\n\nfunction disconnectDesktop() {
   desktopRelayStopped = true;
   desktopSessionId = "";
   desktopSessionToken = "";
   desktopSetState(false, "تم قطع اتصال المتصفح بخدمة اللابتوب.");
 }
 
-$("connectDesktop").addEventListener("click", connectDesktop);
+$("connectDesktop").addEventListener("click", connectDesktop);\n$("desktopDiagnostics").addEventListener("click", runDesktopDiagnostics);
 $("disconnectDesktop").addEventListener("click", disconnectDesktop);
 try {
   const savedDesktopConfig = JSON.parse(sessionStorage.getItem(DESKTOP_CONFIG_KEY) || "null");
