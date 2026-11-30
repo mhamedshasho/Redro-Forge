@@ -471,6 +471,7 @@ async function executeTool(name, args, state, desktopSessionId) {
   if (name === "replace_text") return replaceTextTool(args, state);
   if (name === "check_file") return checkFile(args);
   if (name === "check_workspace") return checkWorkspace(args);
+  if (name.startsWith("desktop_")) return requestDesktopTool(desktopSessionId, name, args);
   throw new Error("أداة غير معروفة: " + name);
 }
 
@@ -516,7 +517,8 @@ function operationLabel(name) {
 
 async function runAgent(prompt, history, desktopSessionId) {
   const state = { readFiles: new Map(), writtenFiles: new Set(), operations: [] };
-  const activeTools = desktopSessions.has(desktopSessionId) ? [...toolDefinitions, ...desktopToolDefinitions] : toolDefinitions;\n  const messages = [{ role: "system", content: systemPrompt + (activeTools.length > toolDefinitions.length ? "\\nخدمة لابتوب المستخدم متصلة. يمكنك استخدام أدوات desktop_* عند طلب العمل على جهازه، مع احترام موافقته." : "\\nلا توجد خدمة لابتوب متصلة؛ لا تدّعِ القدرة على الوصول إلى جهاز المستخدم." ) }, ...safeHistory(history), { role: "user", content: prompt }];
+  const activeTools = desktopSessions.has(desktopSessionId) ? [...toolDefinitions, ...desktopToolDefinitions] : toolDefinitions;
+  const messages = [{ role: "system", content: systemPrompt + (activeTools.length > toolDefinitions.length ? "\\nخدمة لابتوب المستخدم متصلة. يمكنك استخدام أدوات desktop_* عند طلب العمل على جهازه، مع احترام موافقته." : "\\nلا توجد خدمة لابتوب متصلة؛ لا تدّعِ القدرة على الوصول إلى جهاز المستخدم." ) }, ...safeHistory(history), { role: "user", content: prompt }];
   let toolCalls = 0;
   for (let round = 0; round < maxToolRounds; round++) {
     const assistant = await callLlm(messages, activeTools);
@@ -609,7 +611,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
       if (!prompt || prompt.length > 30000) return send(res, 400, { error: "اكتب طلباً بين حرف واحد و30000 حرف" });
-      const desktopSessionId = typeof body.desktopSessionId === "string" ? body.desktopSessionId : "";\n      const result = await runAgent(prompt, body.history, desktopSessionId);
+      const desktopSessionId = typeof body.desktopSessionId === "string" ? body.desktopSessionId : "";
+      const result = await runAgent(prompt, body.history, desktopSessionId);
       return send(res, 200, result);
     } catch (error) {
       const status = Number(error.status) || (error.code === "MANAGED_LLM_UNAVAILABLE" ? 503 : 502);
