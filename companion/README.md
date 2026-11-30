@@ -4,25 +4,27 @@ This directory contains the first native Windows application shell for Windows 1
 
 ## Current status
 
-This is a UI foundation only. It does not pair with a phone, open a network listener, connect to a signaling server, execute power actions, capture the desktop, or inject input. The UI states these limitations explicitly.
+The app is a visible .NET 8 Windows Forms foundation. It does not pair with a phone, open a network listener, connect to a signaling server, execute remote power actions, capture the desktop, or inject input.
+
+The security layer now defines separate ViewScreen, ControlInput, and PowerActions capabilities, time-limited grants (maximum 15 minutes), a local Yes/No approval prompt, and a local JSONL audit trail under %LOCALAPPDATA%\Redro\Forge\Logs. Closing the app revokes in-memory grants. This authorization layer is not yet connected to a network transport, so it cannot currently receive or approve real remote requests.
 
 ## Build
 
 Requirements: Windows 10/11 and the .NET 8 SDK with the Windows Desktop workload.
 
-From this directory:
+From the repository root:
 
 ```powershell
-dotnet build .\RedroForge.Companion\RedroForge.Companion.csproj
+dotnet build .\companion\RedroForge.Companion\RedroForge.Companion.csproj
 ```
 
-The application runs as the current user (`asInvoker`) and does not request administrator privileges.
+The application runs as the current user (asInvoker) and does not request administrator privileges.
 
 ## Security gates before remote features
 
 1. Implement authenticated outbound transport with short-lived credentials and replay protection.
-2. Add explicit pairing and a local approval dialog for each control session.
+2. Connect incoming pairing requests to the local approval prompt.
 3. Keep a persistent visible session indicator and an immediate local stop/revoke control.
-4. Add an append-only local audit trail without recording screen content or typed text.
-5. Keep power, screen-view, and input-control grants separate.
+4. Keep power, screen-view, and input-control grants separate.
+5. Add transport-level rate limits and expiry, then test revoke and reconnect behavior.
 6. Do not add a general-purpose shell, hidden operation, or unattended control.
