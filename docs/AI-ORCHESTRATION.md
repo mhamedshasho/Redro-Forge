@@ -68,3 +68,37 @@
 - لا توجد أداة Shell عامة أو حذف أو إعادة تسمية أو صلاحيات مدير النظام.
 - npm scripts قد تنفذ تعليمات برمجية؛ لا توافق إلا على مشاريع تثق بها.
 - الملفات التي يقرأها الوكيل قد تُرسل إلى خدمة النموذج المُدارة بحسب الطلب.
+
+## Cost and token efficiency research
+
+Open-source references reviewed from their repositories:
+
+- GPTCache (https://github.com/zilliztech/GPTCache): semantic response caching. Useful for repeated, equivalent questions, but should not reuse answers for changing computer state, private user data, file contents, or actions with side effects. Any semantic cache must use strict similarity thresholds, tenant/session isolation, TTL, and explicit cache bypass for desktop tools.
+- Microsoft LLMLingua (https://github.com/microsoft/LLMLingua): prompt compression that removes less useful prompt tokens. It is a Python/ML component, not a lightweight drop-in for this Node server. Evaluate offline first; never compress user instructions, file paths, code, error output, or tool schemas without tests.
+- LiteLLM (https://github.com/BerriAI/litellm): unified gateway for multiple model providers, plus routing and spend controls. It can sit behind the existing OpenAI-compatible endpoint, but adds a service and configuration burden.
+- Langfuse (https://github.com/langfuse/langfuse): tracing and evaluation to measure token usage, latency, failures, and quality. Observability itself does not reduce tokens; it helps identify waste.
+
+Recommended implementation order:
+1. Measure input/output tokens, provider, model, latency, cache hits, and tool rounds per task. Avoid logging sensitive prompt or file contents.
+2. Keep the existing task router; add per-task budgets and a configurable output-token ceiling where the provider supports it.
+3. Use deterministic exact caching first for safe, read-only, repeatable helper results. Add semantic caching only for approved informational requests, never for computer actions or user-specific private content.
+4. Compact conversation history by preserving system instructions, latest user intent, and concise summaries of completed steps; retain exact tool results needed for the current task.
+5. Consider LiteLLM if multiple providers/keys and spend policies become hard to maintain. Consider LLMLingua only after benchmark tests show a net benefit over its inference overhead.
+6. Treat "low credits" as cost optimization, not as a way to bypass provider quotas or free-tier restrictions.
+
+## Expressive assistant avatar
+
+Proposed web implementation reference: @pixiv/three-vrm (https://github.com/pixiv/three-vrm), which loads animated VRM 3D characters in Three.js. This is a rendering layer, not a ready-made talking AI. Forge still needs a properly licensed VRM model, a lightweight expression state machine, speech playback, and optional lip-sync timing.
+
+Avatar states should be task-grounded and transparent:
+- idle / listening
+- thinking / planning
+- speaking
+- working / tool execution
+- success / task completed
+- confused / needs clarification
+- correcting / retrying after an error
+
+The avatar may react to explicit user feedback (for example, positive or negative rating) and should record actionable quality feedback. It should not claim to feel shame, guilt, or human emotions, and should not flatter or emotionally pressure the user. A neutral "I found an error; I'll correct it" state is preferable to simulated humiliation.
+
+Performance requirements: lazy-load the 3D model, offer a static 2D fallback, pause animation when hidden, and keep speech/lip-sync optional to reduce battery and CPU use on phones.
