@@ -18,7 +18,7 @@ npm run desktop-agent
 - `FORGE_DESKTOP_PORT`: اختياري، الافتراضي 4317.
 - `FORGE_WEB_ORIGIN`: أصل واجهة Forge الدقيق، مطلوب لطلبات المتصفح عبر CORS.
 
-تستمع الخدمة حصراً على `127.0.0.1` وتتطلب Bearer token.
+تستمع الخدمة حصراً على `127.0.0.1` وتتطلب Bearer token. نقطة `/system/diagnostics` تستخدم استعلامات PowerShell ثابتة للقراءة فقط، ولا تقبل أوامر PowerShell من المستخدم.
 
 ## Browser Relay
 
@@ -32,7 +32,7 @@ npm run desktop-agent
 5. ينتظر الوكيل النتيجة ثم يكمل دورة النموذج.
 
 أدوات النموذج:
-- `desktop_list_files`
+- `desktop_system_diagnostics` (Windows 10/11 read-only hardware and OS inventory)\n- `desktop_list_files`
 - `desktop_read_file`
 - `desktop_write_file`
 - `desktop_run_task`
