@@ -176,3 +176,41 @@ The Windows PC is the source of truth for work data and execution. The phone is 
 - Phone access uses encrypted authenticated outbound connection; remote tasks execute on the PC.
 - Cloud AI inference can receive only the context required for a task, with user-visible disclosure and local-only mode when a compatible local model is installed.
 - "Do everything automatically" means orchestrating supported, trusted, reversible tasks. It does not mean bypassing Windows UAC, license activation, account sign-in, vendor terms or explicit security approvals.
+
+
+## First-install automatic pairing and network compatibility — 2026-12-01
+
+### User requirement
+The first Windows installation must prepare the PC-to-Forge connection after explicit user approval. The normal setup must not require a VPN, router port-forwarding, terminal commands, manual API keys, or manual network configuration.
+
+### Installer and elevation model
+- [ ] Ship one signed Windows installer/bootstrapper for Windows 10 and 11.
+- [ ] Detect OS edition/build, architecture, .NET runtime, disk space and network reachability before changing the system.
+- [ ] Install the Companion and required runtime prerequisites from verified vendor sources.
+- [ ] Register a visible Windows background service or scheduled startup component with least privilege; keep the interactive tray/UI separate from the service.
+- [ ] Use standard Windows UAC only for specific machine-wide installation/service-registration tasks. Explain the requested permission and publisher before elevation.
+- [ ] Never disable UAC, Windows Defender, Firewall, certificate validation or other security controls.
+- [ ] Keep the service outbound-only. Do not create router port forwards or expose an unauthenticated inbound listener.
+- [ ] Store device identity and refresh credentials with Windows DPAPI/Credential Manager, not plaintext configuration files.
+- [ ] Show the service state, connected account/device, last successful contact, and a one-click disconnect/unpair control.
+
+### VPN-free connection design
+- [ ] Prefer ordinary outbound HTTPS/WSS over TCP 443 with valid publicly trusted TLS certificates.
+- [ ] Do not require VPN, private network membership, inbound firewall rules, static IP addresses or router configuration.
+- [ ] Add a first-run connectivity test to the actual managed API and signaling endpoints; a generic internet check is not sufficient.
+- [ ] Support documented, policy-compliant regional endpoints and failover endpoints operated by Redro or its approved providers.
+- [ ] Use bounded exponential backoff with jitter and clear offline status; queue only safe, idempotent work locally.
+- [ ] For remote desktop media, attempt WebRTC direct connectivity and use an authenticated TURN relay only when required and reachable; keep signaling and media health visible.
+- [ ] Do not use domain-fronting, deceptive traffic masquerading, untrusted proxy chains, certificate bypass, or other techniques intended to disguise traffic or evade network controls.
+- [ ] If the ISP or national network blocks all approved service endpoints, report that the service is unreachable and preserve local-only operation. No software can guarantee connectivity through a network that blocks every available route.
+
+### First-run experience
+1. User downloads and launches the signed installer.
+2. Installer verifies publisher/signature and performs a compatibility/connectivity check.
+3. User approves the clearly described UAC request where required.
+4. Installer installs and starts the Companion service.
+5. Companion displays a one-time pairing code and the user confirms the phone pairing.
+6. Phone and PC establish an authenticated device relationship; tokens are stored securely and can be revoked.
+7. A final health check confirms AI service, PC channel and optional media relay independently.
+
+No API key, terminal command, VPN, router setting or manual firewall exception should be requested from the end user in the normal supported setup. If a network restriction prevents the approved HTTPS endpoints from being reached, show a clear diagnostic instead of silently attempting to bypass the restriction.
