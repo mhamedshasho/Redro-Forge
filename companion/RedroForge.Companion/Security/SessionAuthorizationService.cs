@@ -98,7 +98,7 @@ public sealed class SessionAuthorizationService
         if (string.IsNullOrWhiteSpace(request.SessionId) || request.SessionId.Length > 96) return false;
         if (string.IsNullOrWhiteSpace(request.DeviceLabel) || request.DeviceLabel.Length > 80) return false;
         if (request.RequestedCapabilities is null || request.RequestedCapabilities.Count is < 1 or > 3) return false;
-        return request.RequestedCapabilities.All(Enum.IsDefined);
+        return request.RequestedCapabilities.All(capability => Enum.IsDefined(capability));
     }
 
     private void WriteAudit(string action, string sessionId, IEnumerable<SessionCapability> capabilities)
