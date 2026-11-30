@@ -175,7 +175,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/health") {
       return send(res, 200, { ok: true, service: "REDRO FORGE Desktop Agent", workspace: WORKSPACE, host: HOST, port: PORT, capabilities: ["workspace.list", "file.read", "file.write", "task.build", "task.test", "task.lint", "system.diagnostics.read"] });
     }
-    if (req.method === "GET" && url.pathname === "/system/diagnostics") {\n      return send(res, 200, await readWindowsDiagnostics());\n    }\n    if (req.method === "GET" && url.pathname === "/workspace") {
+    if (req.method === "GET" && url.pathname === "/system/diagnostics") {
+      return send(res, 200, await readWindowsDiagnostics());
+    }
+    if (req.method === "GET" && url.pathname === "/workspace")
       return send(res, 200, { ok: true, workspace: WORKSPACE, entries: await listDirectory(url.searchParams.get("path") || ".") });
     }
     if (req.method === "POST" && url.pathname === "/files/read") {
