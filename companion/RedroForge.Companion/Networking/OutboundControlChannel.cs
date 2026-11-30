@@ -148,7 +148,7 @@ public sealed class OutboundControlChannel : IAsyncDisposable
             WebSocketReceiveResult result;
             do
             {
-                result = await socket.ReceiveAsync(buffer, cancellationToken);
+                result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
                 if (result.MessageType == WebSocketMessageType.Close)
                     return;
 
@@ -166,7 +166,7 @@ public sealed class OutboundControlChannel : IAsyncDisposable
             if (payload == "ping")
             {
                 var response = Encoding.UTF8.GetBytes("pong");
-                await socket.SendAsync(response, WebSocketMessageType.Text, true, cancellationToken);
+                await socket.SendAsync(new ArraySegment<byte>(response), WebSocketMessageType.Text, true, cancellationToken);
             }
         }
     }
