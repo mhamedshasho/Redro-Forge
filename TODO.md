@@ -1,58 +1,42 @@
-# نتائج التنفيذ — مكتمل
+# REDRO FORGE — Implementation Status
 
-تم تنفيذ البنود التالية والتحقق منها في بيئة المشروع. النشر العام على GitHub Pages يعرض الواجهة فقط؛ تشغيل الوكيل يحتاج خادم REDRO المُدار.
+## Implemented
 
-## 1. وكيل واحد بلا إعداد للمستخدم — مكتمل
+- Managed AI agent with server-side model credentials.
+- Workspace tools for listing, reading, searching, writing, and checking files.
+- Read-before-write enforcement for existing files in the managed workspace.
+- Arabic RTL PWA, local project records, import/export, and PDF conversion.
+- Local Desktop Agent API on the user's laptop.
+- Browser Relay between the managed agent server, browser, and local Desktop Agent.
+- Desktop tools for workspace listing, file reading, guarded file writing, and allowlisted npm tasks.
+- Visible user confirmation before running build/test/lint tasks.
+- Desktop connection panel with endpoint and local token fields.
 
-- لا تظهر للمستخدم حقول رمز وصول أو ترخيص أو مفاتيح مزوّدات.
-- يرسل التطبيق الطلب إلى Agent API واحد.
-- يستخدم الخادم المُدار خدمة LLM المدمجة من جهة الخادم فقط.
-- عند غياب الخدمة يعرض التطبيق حالة صريحة ويستمر بالمخطط المحلي دون ادعاء أن الوكيل يعمل.
+## Desktop Agent setup
 
-## 2. أدوات متخصصة ينظمها الوكيل — مكتمل
+Requires Node.js 20.6+.
 
-- يستطيع الوكيل استعراض ملفات المشروع ضمن المساحة المسموحة.
-- يستطيع قراءة ملف قبل استخدام محتواه.
-- يستطيع البحث عن نص أو نمط داخل الملفات.
-- يستطيع كتابة ملف جديد أو تعديل ملف مقروء، مع منع المسارات الخطرة.
-- يستطيع إجراء فحص محدود مناسب بعد الكتابة.
-- يعرض سجل الأدوات المنفذة مع الجواب النهائي.
+On Windows, in the `server` folder:
 
-## 3. شخصية صادقة ومهذبة — مكتمل
+```powershell
+npm install
+$env:FORGE_DESKTOP_PORT="4317"
+$env:FORGE_DESKTOP_TOKEN="a-random-secret-at-least-32-characters"
+$env:FORGE_DESKTOP_WORKSPACE="C:\Users\YourName\Projects\MyProject"
+$env:FORGE_WEB_ORIGIN="https://your-forge-site.example"
+npm run desktop-agent
+```
 
-- قواعد النظام تمنع اختلاق القراءة أو التنفيذ أو النجاح.
-- يذكر ما تم فعله وما لم يتم فعله وأي حد أو خطأ ظاهر.
-- يجيب بالعربية باحترام ويحافظ على دقة المصطلحات والكود.
+Then use the Desktop connection panel in the deployed Forge UI.
 
-## 4. واجهة محادثة عملية — مكتمل
+## Verification still required
 
-- إزالة بوابة كلمة المرور المحلية وإعدادات الترخيص القديمة.
-- عرض حالة الوكيل المُدار وحالة التخطيط المحلي بوضوح.
-- عرض مراحل التفكير العملي: قراءة، بحث، كتابة، فحص، أو توقف.
-- الحفاظ على المشاريع المحلية والمخطط والنموذج الأولي وتحويل الملفات.
+The repository changes are committed, but an end-to-end browser-to-laptop test has not been run from the user's laptop. Verify:
+- Desktop Agent starts on Windows and reports /health.
+- Browser CORS succeeds with the exact deployed Forge origin.
+- Local-network access permission is granted by the browser if requested.
+- The Relay session can list and read a test file.
+- A file write uses the SHA-256 returned by the read operation.
+- Task confirmation appears before npm scripts execute.
 
-## 5. تشغيل وتسليم — مكتمل
-
-- تشغيل الخادم على `PORT` و`0.0.0.0` في Preview والنشر.
-- إضافة مسار `manus-routes.json`.
-- تفعيل تشخيص JavaScript/HTML/CSS.
-- فحص HTTP و`node --check` وJSON بعد التعديل.
-- حفظ التغيير في checkpoint بعد تحقق فعلي من المشروع.
-
-## 6. وصول أكثر ثباتاً دون إعدادات أو موارد خارجية — مكتمل
-
-- تعمل الواجهة بملفاتها المحلية ولا تعتمد على Google Fonts أو CDN خارجي حتى تظهر عند حجب بعض النطاقات أو ضعف الاتصال.
-- تعرض الواجهة حالة الخادم المُدار بوضوح، وتوفر زر «إعادة الفحص»، ومهلة تمنع بقاء الطلب عالقاً بلا تفسير.
-- لا يعيد Service Worker صفحة HTML عند فشل طلبات `/api/`؛ تظهر حالة الاتصال الحقيقية ويظل المخطط المحلي متاحاً.
-- يدعم الخادم قائمة Origins اختيارية عند فصل الواجهة عن الخادم، دون نقل مفاتيح الذكاء إلى المتصفح.
-
-## 7. أدوات وكيل أسرع وأقوى ضمن حدود آمنة — مكتمل
-
-- يقرأ الوكيل مجموعة ملفات مترابطة دفعة واحدة بدلاً من استدعاء قراءة منفصل لكل ملف.
-- يبحث عن الملفات حسب الاسم أو الامتداد، إضافة إلى البحث داخل المحتوى.
-- يطبق استبدالاً نصياً دقيقاً بعد القراءة مع بصمة الملف وعدّاد للاستبدالات.
-- يفحص مجموعة ملفات المصدر دفعة واحدة بعد التعديل، دون تشغيل shell عاماً أو أوامر غير محددة.
-
-## دليل الفحص النهائي
-
-نجحت فحوصات `node --check app.js` و`node --check server/server.js` وتحليل JSON و`git diff --check`. كما أعاد `/api/health` حالة `agentReady: true` مع `transport: managed-server` وقائمة الأدوات التسع، وأعاد `/api/workspace` قائمة الملفات. نجحت اختبارات `read_files` و`find_files` و`check_workspace` للقراءة والفحص دون `writtenFiles`، إلى جانب اختبار دورة القراءة ثم الكتابة ثم الفحص واختبار رفض تعديل ملف لم يُقرأ أولًا.
+Do not claim laptop integration is verified until those checks pass.
