@@ -925,6 +925,9 @@ async function desktopLocalRequest(config, route, options = {}) {
 async function desktopExecuteJob(config, job) {
   const args = job.args || {};
   if (job.action === "desktop_system_diagnostics") {
+    if (!window.confirm("سيقرأ REDRO FORGE معلومات النظام والأجهزة الأساسية فقط، وسيُرسل تقرير التشخيص إلى خدمة الذكاء الاصطناعي لتحليل المشكلة. لا يتضمن التقرير اسم الكمبيوتر أو أسماء محولات الشبكة أو تسميات الأقراص. هل توافق؟")) {
+      return { ok: false, error: "رفض المستخدم مشاركة تقرير تشخيص النظام مع المساعد" };
+    }
     return await desktopLocalRequest(config, "/system/diagnostics");
   }
   if (job.action === "desktop_list_files") {
