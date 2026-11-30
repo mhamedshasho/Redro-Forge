@@ -37,3 +37,6 @@
 .desktop-actions button:disabled{opacity:.5;cursor:not-allowed}
 .desktop-help{margin-top:10px!important}
 @media(max-width:600px){.desktop-fields{grid-template-columns:1fr}.desktop-connect{padding:14px}}
+
+.desktop-diagnostics{margin:14px 0 0;padding:14px;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;text-align:left}
+.desktop-diagnostics[hidden]{display:none}
