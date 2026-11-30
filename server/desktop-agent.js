@@ -120,6 +120,21 @@ async function writeWorkspaceFile(input, content, expectedSha256) {
 }
 
 
+
+async function runPowerAction(action, confirmed) {
+  if (process.platform !== "win32") throw Object.assign(new Error("Power controls are available only on Windows 10/11"), { status: 400 });
+  if (confirmed !== true) throw Object.assign(new Error("Explicit confirmation is required"), { status: 403 });
+  const commands = {
+    shutdown: ["/s", "/t", "30", "/c", "REDRO FORGE requested shutdown"],
+    restart: ["/r", "/t", "30", "/c", "REDRO FORGE requested restart"],
+    cancel: ["/a"]
+  };
+  const args = commands[action];
+  if (!args) throw Object.assign(new Error("Power action is not allowlisted"), { status: 400 });
+  await execFileAsync("shutdown.exe", args, { timeout: 8000, windowsHide: true, shell: false });
+  return { ok: true, action, delaySeconds: action === "cancel" ? 0 : 30 };
+}
+
 async function readWindowsDiagnostics() {
   if (process.platform !== "win32") throw Object.assign(new Error("Windows diagnostics are available only on Windows 10/11"), { status: 400 });
   const script = [
@@ -173,7 +188,11 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://" + HOST + ":" + PORT);
   try {
     if (req.method === "GET" && url.pathname === "/health") {
-      return send(res, 200, { ok: true, service: "REDRO FORGE Desktop Agent", workspace: WORKSPACE, host: HOST, port: PORT, capabilities: ["workspace.list", "file.read", "file.write", "task.build", "task.test", "task.lint", "system.diagnostics.read"] });
+      return send(res, 200, { ok: true, service: "REDRO FORGE Desktop Agent", workspace: WORKSPACE, host: HOST, port: PORT, capabilities: ["workspace.list", "file.read", "file.write", "task.build", "task.test", "task.lint", "system.diagnostics.read", "system.power.shutdown", "system.power.restart", "system.power.cancel"] });
+    }
+    if (req.method === "POST" && url.pathname === "/system/power") {
+      const body = await bodyJson(req);
+      return send(res, 200, await runPowerAction(body.action, body.confirm === true));
     }
     if (req.method === "GET" && url.pathname === "/system/diagnostics") {
       return send(res, 200, await readWindowsDiagnostics());
