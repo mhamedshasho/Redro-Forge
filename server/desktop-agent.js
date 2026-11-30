@@ -129,8 +129,9 @@ async function readWindowsDiagnostics() {
     "$cs = Get-CimInstance Win32_ComputerSystem",
     "$disks = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID,VolumeName,@{N='SizeGB';E={[math]::Round($_.Size/1GB,1)}},@{N='FreeGB';E={[math]::Round($_.FreeSpace/1GB,1)}})",
     "$display = @(Get-CimInstance Win32_VideoController | Select-Object Name,CurrentHorizontalResolution,CurrentVerticalResolution,DriverVersion)",
-    "$network = @(Get-NetAdapter -ErrorAction SilentlyContinue | Select-Object Name,InterfaceDescription,Status,LinkSpeed)",
-    "[pscustomobject]@{ computer=$cs.Name; manufacturer=$cs.Manufacturer; model=$cs.Model; os=$os.Caption; version=$os.Version; build=$os.BuildNumber; architecture=$os.OSArchitecture; lastBoot=$os.LastBootUpTime; cpu=$cpu; memoryGB=[math]::Round($cs.TotalPhysicalMemory/1GB,1); disks=$disks; displays=$display; network=$network } | ConvertTo-Json -Depth 5 -Compress"
+    "$network = @(Get-NetAdapter -ErrorAction SilentlyContinue | Select-Object Status,LinkSpeed)",
+    "$disks = @($disks | Select-Object DeviceID,SizeGB,FreeGB)",
+    "[pscustomobject]@{ manufacturer=$cs.Manufacturer; model=$cs.Model; os=$os.Caption; version=$os.Version; build=$os.BuildNumber; architecture=$os.OSArchitecture; lastBoot=$os.LastBootUpTime; cpu=$cpu; memoryGB=[math]::Round($cs.TotalPhysicalMemory/1GB,1); disks=$disks; displays=$display; network=$network } | ConvertTo-Json -Depth 5 -Compress"
   ].join("; ");
   const { stdout } = await execFileAsync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
     timeout: 15000,
