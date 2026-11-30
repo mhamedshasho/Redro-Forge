@@ -209,7 +209,9 @@ function send(res, status, data, headers = {}) {
 function cors(req, res) {
   const origin = req.headers.origin;
   if (!origin) return true;
-  if (!allowedOrigins.has(origin)) return false;
+  let sameHost = false;
+  try { sameHost = new URL(origin).host === req.headers.host; } catch {}
+  if (!sameHost && !allowedOrigins.has(origin)) return false;
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
