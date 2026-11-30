@@ -890,7 +890,8 @@ function desktopSetState(connected, message) {
     state.classList.toggle("online", connected);
   }
   if ($("connectDesktop")) $("connectDesktop").disabled = connected;
-  if ($("disconnectDesktop")) $("disconnectDesktop").disabled = !connected;\n  if ($("desktopDiagnostics")) $("desktopDiagnostics").disabled = !connected;
+  if ($("disconnectDesktop")) $("disconnectDesktop").disabled = !connected;
+  if ($("desktopDiagnostics")) $("desktopDiagnostics").disabled = !connected;
   if ($("desktopHelp") && message) $("desktopHelp").textContent = message;
 }
 
@@ -923,7 +924,10 @@ async function desktopLocalRequest(config, route, options = {}) {
 
 async function desktopExecuteJob(config, job) {
   const args = job.args || {};
-  if (job.action === "desktop_system_diagnostics") {\n    return await desktopLocalRequest(config, "/system/diagnostics");\n  }\n  if (job.action === "desktop_list_files") {
+  if (job.action === "desktop_system_diagnostics") {
+    return await desktopLocalRequest(config, "/system/diagnostics");
+  }
+  if (job.action === "desktop_list_files") {
     const query = "?path=" + encodeURIComponent(args.path || ".");
     return await desktopLocalRequest(config, "/workspace" + query);
   }
@@ -1011,14 +1015,32 @@ async function connectDesktop() {
   }
 }
 
-async function runDesktopDiagnostics() {\n  const button = $("desktopDiagnostics");\n  const output = $("desktopDiagnosticsOutput");\n  if (!desktopSessionId || !desktopSessionToken) return;\n  button.disabled = true;\n  output.hidden = false;\n  output.textContent = "جارٍ جمع معلومات Windows للقراءة فقط...";\n  try {\n    const result = await desktopLocalRequest(desktopConfig(), "/system/diagnostics");\n    output.textContent = JSON.stringify(result.diagnostics, null, 2);\n  } catch (error) {\n    output.textContent = "تعذر الفحص: " + (error.message || "خطأ غير معروف");\n  } finally {\n    button.disabled = false;\n  }\n}\n\nfunction disconnectDesktop() {
+async function runDesktopDiagnostics() {
+  const button = $("desktopDiagnostics");
+  const output = $("desktopDiagnosticsOutput");
+  if (!desktopSessionId || !desktopSessionToken) return;
+  button.disabled = true;
+  output.hidden = false;
+  output.textContent = "جارٍ جمع معلومات Windows للقراءة فقط...";
+  try {
+    const result = await desktopLocalRequest(desktopConfig(), "/system/diagnostics");
+    output.textContent = JSON.stringify(result.diagnostics, null, 2);
+  } catch (error) {
+    output.textContent = "تعذر الفحص: " + (error.message || "خطأ غير معروف");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function disconnectDesktop() {
   desktopRelayStopped = true;
   desktopSessionId = "";
   desktopSessionToken = "";
   desktopSetState(false, "تم قطع اتصال المتصفح بخدمة اللابتوب.");
 }
 
-$("connectDesktop").addEventListener("click", connectDesktop);\n$("desktopDiagnostics").addEventListener("click", runDesktopDiagnostics);
+$("connectDesktop").addEventListener("click", connectDesktop);
+$("desktopDiagnostics").addEventListener("click", runDesktopDiagnostics);
 $("disconnectDesktop").addEventListener("click", disconnectDesktop);
 try {
   const savedDesktopConfig = JSON.parse(sessionStorage.getItem(DESKTOP_CONFIG_KEY) || "null");
