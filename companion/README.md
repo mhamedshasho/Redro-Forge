@@ -28,3 +28,16 @@ The application runs as the current user (asInvoker) and does not request admini
 4. Keep power, screen-view, and input-control grants separate.
 5. Add transport-level rate limits and expiry, then test revoke and reconnect behavior.
 6. Do not add a general-purpose shell, hidden operation, or unattended control.
+
+
+## Local data foundation
+
+The Companion now includes a local workspace persistence primitive at Storage/LocalWorkspaceStore.cs.
+
+- Data root: %LOCALAPPDATA%\Redro\Forge
+- Main file: workspace.json
+- Rolling snapshots: Backups\workspace-*.json (up to 20)
+- Writes use a temporary file followed by atomic replacement.
+- Restore validates the Redro Forge backup format/version before replacing the current workspace file.
+
+This is a storage foundation only. It is not yet wired to chat history, projects, task checkpoints, app settings or the browser PWA. It does not currently encrypt workspace JSON; credentials and tokens must be stored separately using DPAPI or Windows Credential Manager before production use. Restore and crash-recovery tests are still required.
