@@ -16,7 +16,8 @@ REDRO FORGE يحوّل الطلبات الطبيعية إلى عمل برمجي 
 - مشاريع محلية وتصدير واستيراد JSON ونماذج HTML أولية.
 - تحويل PDF إلى DOCX أو TXT مع OCR عربي وإنجليزي.
 - **REDRO FORGE Desktop Agent:** خدمة Node.js اختيارية على اللابتوب.
-- **Browser Relay:** جسر يمرر طلبات أدوات الوكيل من الخادم المُدار إلى المتصفح ثم إلى Desktop Agent المحلي.\n- **Windows diagnostics:** فحص قراءة فقط لمعلومات Windows 10/11 والأجهزة من واجهة Forge.
+- **Browser Relay:** جسر يمرر طلبات أدوات الوكيل من الخادم المُدار إلى المتصفح ثم إلى Desktop Agent المحلي.
+- **Windows diagnostics:** فحص قراءة فقط لمعلومات Windows 10/11 والأجهزة من واجهة Forge.
 
 ## البنية
 
