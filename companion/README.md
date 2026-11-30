@@ -6,7 +6,7 @@ This directory contains the first native Windows application shell for Windows 1
 
 The app is a visible .NET 8 Windows Forms foundation. It does not pair with a phone, open a network listener, connect to a signaling server, execute remote power actions, capture the desktop, or inject input.
 
-The security layer now defines separate ViewScreen, ControlInput, and PowerActions capabilities, time-limited grants (maximum 15 minutes), a local Yes/No approval prompt, and a local JSONL audit trail under %LOCALAPPDATA%\Redro\Forge\Logs. Approval is durably logged before activation; audit failure blocks a new grant. Revocation removes the grant even if audit writing fails. Closing the app revokes in-memory grants. This authorization layer is not yet connected to a network transport, so it cannot currently receive or approve real remote requests.
+The security layer defines separate ViewScreen, ControlInput, and PowerActions capabilities, time-limited grants (maximum 15 minutes), a local Yes/No approval prompt, and a local JSONL audit trail under %LOCALAPPDATA%\\Redro\\Forge\\Logs. Closing the app revokes in-memory grants. A standalone pairing-code primitive generates an eight-digit code, stores only a salted SHA-256 hash in memory, expires after two minutes, allows at most five failed attempts, and consumes the code on successful validation. It is not connected to a phone or signaling server yet and does not establish a remote session or authorize any operation.
 
 ## Build
 
@@ -22,7 +22,7 @@ The application runs as the current user (asInvoker) and does not request admini
 
 ## Security gates before remote features
 
-1. Implement authenticated outbound transport with short-lived credentials and replay protection.
+1. Connect the one-time pairing-code primitive to authenticated outbound transport with TLS, short-lived session credentials, and replay protection.
 2. Connect incoming pairing requests to the local approval prompt.
 3. Keep a persistent visible session indicator and an immediate local stop/revoke control.
 4. Keep power, screen-view, and input-control grants separate.
