@@ -6,7 +6,7 @@ This directory contains the first native Windows application shell for Windows 1
 
 The app is a visible .NET 8 Windows Forms foundation. It does not pair with a phone, open a network listener, connect to a signaling server, execute remote power actions, capture the desktop, or inject input.
 
-The security layer now defines separate ViewScreen, ControlInput, and PowerActions capabilities, time-limited grants (maximum 15 minutes), a local Yes/No approval prompt, and a local JSONL audit trail under %LOCALAPPDATA%\Redro\Forge\Logs. Closing the app revokes in-memory grants. This authorization layer is not yet connected to a network transport, so it cannot currently receive or approve real remote requests.
+The security layer now defines separate ViewScreen, ControlInput, and PowerActions capabilities, time-limited grants (maximum 15 minutes), a local Yes/No approval prompt, and a local JSONL audit trail under %LOCALAPPDATA%\Redro\Forge\Logs. Approval is durably logged before activation; audit failure blocks a new grant. Revocation removes the grant even if audit writing fails. Closing the app revokes in-memory grants. This authorization layer is not yet connected to a network transport, so it cannot currently receive or approve real remote requests.
 
 ## Build
 
