@@ -85,3 +85,13 @@ Start with read-only diagnostics, then add narrow, documented actions:
 Architecture pattern reviewed: https://github.com/jarethmt/asmltr/blob/8ef3857adb808dd0e0180f755a3b50778700dd5/docs/REMOTE-DESKTOP.md
 
 The reference describes a native host agent, DXGI Desktop Duplication, WebRTC media/data channels, touch-to-pointer mapping, Windows SendInput, separate view/control grants, and explicit local consent. It is an implementation design reference, not an official Windows specification or a security audit.
+
+## Implementation status — 2026-12-01
+
+- [x] Read-only Windows diagnostics endpoint and model tool are present in the Node.js Desktop Agent path.
+- [x] Browser UI exposes a manual diagnostics action after the local agent connects.
+- [x] Workspace route syntax was corrected during review; PowerShell is invoked with a fixed argument list and no execution-policy override.
+- [ ] Run `node --check` on both server entry points and perform authenticated endpoint tests on Windows 10 and Windows 11.
+- [ ] Build and sign the separate native Windows companion. No native capture, WebRTC media, or input-control implementation is shipped yet.
+
+Do not treat the diagnostics path as verified until the Windows host test passes. The next implementation milestone remains a native companion with explicit local pairing, a visible session indicator, and an immediate local stop control before any screen or input capability is added.
