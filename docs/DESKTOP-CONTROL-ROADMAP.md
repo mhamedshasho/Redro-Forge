@@ -2,7 +2,7 @@
 
 ## Target platform
 
-Initial target: Windows 10/11 host and Android phone browser/PWA client. Confirm exact Windows build and Android browser during the first device test.
+Supported host target: Windows 10 and Windows 11. Initial client target: Android phone browser/PWA. The first implementation stage uses PowerShell 5.1+ and built-in CIM/NetAdapter queries; screen capture and input control will use a separate native companion.
 
 ## Architecture decision
 
@@ -78,7 +78,7 @@ Start with read-only diagnostics, then add narrow, documented actions:
 - Use HTTPS for the web client and authenticated outbound signaling from the host; avoid exposing an unauthenticated inbound desktop port.
 - Use a persistent signaling service or shared state if the deployment scales beyond one server process.
 - Treat TURN relay as a possible bandwidth/cost fallback; display whether a session is direct or relayed.
-- The current Node.js Desktop Agent is not a native screen-capture or OS-control implementation. These capabilities require the native companion and real device testing.
+- The current Node.js Desktop Agent is not a native screen-capture or OS-control implementation. The diagnostics endpoint is read-only; screen capture, WebRTC streaming and OS input control require the native companion and real device testing.
 
 ## Research reference
 
