@@ -1,0 +1,176 @@
+import http from "node:http";
+import path from "node:path";
+import { realpath, readdir, readFile, writeFile, mkdir, stat } from "node:fs/promises";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+const HOST = "127.0.0.1";
+const PORT = Math.min(65535, Math.max(1024, Number(process.env.FORGE_DESKTOP_PORT || 4317)));
+const TOKEN = process.env.FORGE_DESKTOP_TOKEN || "";
+const WORKSPACE_INPUT = process.env.FORGE_DESKTOP_WORKSPACE || process.cwd();
+const ALLOWED_ORIGIN = process.env.FORGE_WEB_ORIGIN || "";
+const MAX_BODY = 2 * 1024 * 1024;
+const MAX_FILE = 1024 * 1024;
+const BLOCKED = new Set([".env", ".git", "node_modules", ".ssh", ".gnupg", "AppData", "Windows", "Program Files"]);
+const ALLOWED_TASKS = new Set(["build", "test", "lint"]);
+
+if (TOKEN.length < 32) {
+  console.error("Set FORGE_DESKTOP_TOKEN to a random secret of at least 32 characters.");
+  process.exit(1);
+}
+
+const WORKSPACE = await realpath(WORKSPACE_INPUT);
+
+function send(res, status, data) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
+  });
+  res.end(JSON.stringify(data));
+}
+
+function authorized(req) {
+  const value = req.headers.authorization || "";
+  const supplied = value.startsWith("Bearer ") ? value.slice(7) : "";
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(TOKEN);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function cors(req, res) {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGIN && origin === ALLOWED_ORIGIN) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  }
+}
+
+async function bodyJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw Object.assign(new Error("Request too large"), { status: 413 });
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw Object.assign(new Error("Invalid JSON body"), { status: 400 }); }
+}
+
+function relativePath(input) {
+  if (typeof input !== "string" || !input.trim() || input.length > 500) throw new Error("Invalid path");
+  const normalized = input.replace(/\\/g, "/");
+  if (path.posix.isAbsolute(normalized) || /^[a-zA-Z]:/.test(normalized) || normalized.split("/").some((part) => !part || part === "." || part === ".." || BLOCKED.has(part))) {
+    throw new Error("Path is outside the permitted workspace or blocked");
+  }
+  return normalized;
+}
+
+async function resolveInside(input, allowMissing = false) {
+  const rel = relativePath(input);
+  const candidate = path.resolve(WORKSPACE, ...rel.split("/"));
+  if (candidate !== WORKSPACE && !candidate.startsWith(WORKSPACE + path.sep)) throw new Error("Path traversal blocked");
+  const parent = await realpath(path.dirname(candidate)).catch(async () => {
+    if (!allowMissing) throw new Error("Parent directory does not exist");
+    return realpath(path.dirname(candidate));
+  });
+  if (parent !== WORKSPACE && !parent.startsWith(WORKSPACE + path.sep)) throw new Error("Symlink escape blocked");
+  const existing = await realpath(candidate).catch(() => null);
+  if (existing && existing !== WORKSPACE && !existing.startsWith(WORKSPACE + path.sep)) throw new Error("Symlink escape blocked");
+  return { rel, absolute: candidate, existing };
+}
+
+async function listDirectory(relative = ".") {
+  const base = relative === "." ? WORKSPACE : (await resolveInside(relative)).absolute;
+  const entries = await readdir(base, { withFileTypes: true });
+  return entries.filter((entry) => !BLOCKED.has(entry.name) && !entry.name.startsWith(".env"))
+    .slice(0, 300).map((entry) => ({ name: entry.name, type: entry.isDirectory() ? "directory" : "file" }));
+}
+
+async function readWorkspaceFile(input) {
+  const target = await resolveInside(input);
+  if (!target.existing) throw new Error("File not found");
+  const info = await stat(target.absolute);
+  if (!info.isFile() || info.size > MAX_FILE) throw new Error("Only files up to 1 MiB can be read");
+  const content = await readFile(target.absolute, "utf8");
+  return { path: target.rel, content, sha256: createHash("sha256").update(content).digest("hex") };
+}
+
+async function writeWorkspaceFile(input, content, expectedSha256) {
+  if (typeof content !== "string" || Buffer.byteLength(content, "utf8") > MAX_FILE) throw new Error("Content exceeds 1 MiB");
+  const target = await resolveInside(input, true);
+  if (target.existing) {
+    const current = await readFile(target.absolute);
+    const digest = createHash("sha256").update(current).digest("hex");
+    if (!expectedSha256 || digest !== expectedSha256) throw new Error("File changed or expectedSha256 is missing; read the file again before editing");
+    const info = await stat(target.absolute);
+    if (!info.isFile()) throw new Error("Target is not a regular file");
+  } else if (typeof expectedSha256 === "string" && expectedSha256) {
+    throw new Error("File does not exist; omit expectedSha256 when creating a new file");
+  }
+  await writeFile(target.absolute, content, { encoding: "utf8", flag: target.existing ? "w" : "wx" });
+  return { ok: true, path: target.rel, bytes: Buffer.byteLength(content, "utf8") };
+}
+
+async function runApprovedTask(task, confirmed) {
+  if (!confirmed) throw Object.assign(new Error("Explicit confirmation is required"), { status: 403 });
+  if (!ALLOWED_TASKS.has(task)) throw Object.assign(new Error("Task is not allowlisted"), { status: 400 });
+  const packagePath = path.join(WORKSPACE, "package.json");
+  let pkg;
+  try { pkg = JSON.parse(await readFile(packagePath, "utf8")); }
+  catch { throw new Error("No valid package.json in the selected workspace"); }
+  if (!Object.hasOwn(pkg.scripts || {}, task)) throw new Error("The requested npm script is not defined in package.json");
+  const result = await execFileAsync(process.platform === "win32" ? "npm.cmd" : "npm", ["run", task], {
+    cwd: WORKSPACE,
+    timeout: 120000,
+    maxBuffer: 1024 * 1024,
+    windowsHide: true,
+    shell: false
+  });
+  return { ok: true, task, stdout: String(result.stdout || "").slice(-12000), stderr: String(result.stderr || "").slice(-12000) };
+}
+
+const server = http.createServer(async (req, res) => {
+  cors(req, res);
+  if (req.method === "OPTIONS") {
+    if (req.headers.origin && ALLOWED_ORIGIN && req.headers.origin !== ALLOWED_ORIGIN) return send(res, 403, { ok: false, error: "Origin not allowed" });
+    res.writeHead(204);
+    return res.end();
+  }
+  if (!authorized(req)) return send(res, 401, { ok: false, error: "Unauthorized" });
+  const url = new URL(req.url, "http://" + HOST + ":" + PORT);
+  try {
+    if (req.method === "GET" && url.pathname === "/health") {
+      return send(res, 200, { ok: true, service: "REDRO FORGE Desktop Agent", workspace: WORKSPACE, host: HOST, port: PORT, capabilities: ["workspace.list", "file.read", "file.write", "task.build", "task.test", "task.lint"] });
+    }
+    if (req.method === "GET" && url.pathname === "/workspace") {
+      return send(res, 200, { ok: true, workspace: WORKSPACE, entries: await listDirectory(url.searchParams.get("path") || ".") });
+    }
+    if (req.method === "POST" && url.pathname === "/files/read") {
+      const body = await bodyJson(req);
+      return send(res, 200, { ok: true, ...(await readWorkspaceFile(body.path)) });
+    }
+    if (req.method === "POST" && url.pathname === "/files/write") {
+      const body = await bodyJson(req);
+      return send(res, 200, await writeWorkspaceFile(body.path, body.content, body.expectedSha256));
+    }
+    if (req.method === "POST" && url.pathname === "/tasks/run") {
+      const body = await bodyJson(req);
+      return send(res, 200, await runApprovedTask(body.task, body.confirm === true));
+    }
+    return send(res, 404, { ok: false, error: "Not found" });
+  } catch (error) {
+    return send(res, error.status || 400, { ok: false, error: String(error.message || "Request failed").slice(0, 500) });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log("REDRO FORGE Desktop Agent listening on http://" + HOST + ":" + PORT);
+  console.log("Workspace: " + WORKSPACE);
+});
