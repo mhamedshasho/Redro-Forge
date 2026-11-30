@@ -518,7 +518,7 @@ function operationLabel(name) {
 async function runAgent(prompt, history, desktopSessionId) {
   const state = { readFiles: new Map(), writtenFiles: new Set(), operations: [] };
   const activeTools = desktopSessions.has(desktopSessionId) ? [...toolDefinitions, ...desktopToolDefinitions] : toolDefinitions;
-  const messages = [{ role: "system", content: systemPrompt + (activeTools.length > toolDefinitions.length ? "\\nخدمة لابتوب المستخدم متصلة. يمكنك استخدام أدوات desktop_* عند طلب العمل على جهازه، مع احترام موافقته." : "\\nلا توجد خدمة لابتوب متصلة؛ لا تدّعِ القدرة على الوصول إلى جهاز المستخدم." ) }, ...safeHistory(history), { role: "user", content: prompt }];
+  const messages = [{ role: "system", content: systemPrompt + (activeTools.length > toolDefinitions.length ? "\nخدمة لابتوب المستخدم متصلة. يمكنك استخدام أدوات desktop_* عند طلب العمل على جهازه، مع احترام موافقته." : "\nلا توجد خدمة لابتوب متصلة؛ لا تدّعِ القدرة على الوصول إلى جهاز المستخدم." ) }, ...safeHistory(history), { role: "user", content: prompt }];
   let toolCalls = 0;
   for (let round = 0; round < maxToolRounds; round++) {
     const assistant = await callLlm(messages, activeTools);
