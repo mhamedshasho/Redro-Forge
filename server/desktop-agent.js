@@ -126,7 +126,9 @@ async function runApprovedTask(task, confirmed) {
   try { pkg = JSON.parse(await readFile(packagePath, "utf8")); }
   catch { throw new Error("No valid package.json in the selected workspace"); }
   if (!Object.hasOwn(pkg.scripts || {}, task)) throw new Error("The requested npm script is not defined in package.json");
-  const result = await execFileAsync(process.platform === "win32" ? "npm.cmd" : "npm", ["run", task], {
+  const command = process.platform === "win32" ? (process.env.ComSpec || "cmd.exe") : "npm";
+  const commandArgs = process.platform === "win32" ? ["/d", "/s", "/c", "npm", "run", task] : ["run", task];
+  const result = await execFileAsync(command, commandArgs, {
     cwd: WORKSPACE,
     timeout: 120000,
     maxBuffer: 1024 * 1024,
