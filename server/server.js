@@ -476,7 +476,16 @@ async function executeTool(name, args, state, desktopSessionId) {
   if (name === "replace_text") return replaceTextTool(args, state);
   if (name === "check_file") return checkFile(args);
   if (name === "check_workspace") return checkWorkspace(args);
-  if (name.startsWith("desktop_")) return requestDesktopTool(desktopSessionId, name, args);
+  if (name === "desktop_read_file") {
+    const result = await requestDesktopTool(desktopSessionId, name, args);
+    if (result?.ok && result.path && result.sha256) state.desktopReadFiles.set(result.path, result.sha256);
+    return result;
+  }
+  if (name === "desktop_write_file") {
+    if (args.expectedSha256 && state.desktopReadFiles.get(args.path) !== args.expectedSha256) throw new Error("يجب قراءة الملف على اللابتوب في المهمة الحالية قبل تعديله، واستخدام بصمة القراءة نفسها.");
+    return requestDesktopTool(desktopSessionId, name, args);
+  }
+  if (name === "desktop_list_files" || name === "desktop_run_task") return requestDesktopTool(desktopSessionId, name, args);
   throw new Error("أداة غير معروفة: " + name);
 }
 
@@ -521,7 +530,7 @@ function operationLabel(name) {
 }
 
 async function runAgent(prompt, history, desktopSessionId) {
-  const state = { readFiles: new Map(), writtenFiles: new Set(), operations: [] };
+  const state = { readFiles: new Map(), desktopReadFiles: new Map(), writtenFiles: new Set(), operations: [] };
   const activeTools = desktopSessions.has(desktopSessionId) ? [...toolDefinitions, ...desktopToolDefinitions] : toolDefinitions;
   const messages = [{ role: "system", content: systemPrompt + (activeTools.length > toolDefinitions.length ? "\nخدمة لابتوب المستخدم متصلة. يمكنك استخدام أدوات desktop_* عند طلب العمل على جهازه، مع احترام موافقته." : "\nلا توجد خدمة لابتوب متصلة؛ لا تدّعِ القدرة على الوصول إلى جهاز المستخدم." ) }, ...safeHistory(history), { role: "user", content: prompt }];
   let toolCalls = 0;
