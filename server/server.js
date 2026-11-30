@@ -604,13 +604,15 @@ const server = http.createServer(async (req, res) => {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات إنشاء جلسات كثيرة. انتظر قليلاً." });
     if (desktopSessions.size >= 100) return send(res, 503, { ok: false, error: "وصل الخادم إلى الحد المؤقت لجلسات اللابتوب." });
     const sessionId = randomUUID();
-    desktopSessions.set(sessionId, { queue: [], lastSeen: Date.now() });
-    return send(res, 201, { ok: true, sessionId });
+    const sessionToken = randomUUID() + randomUUID();
+    desktopSessions.set(sessionId, { queue: [], lastSeen: Date.now(), tokenHash: createHash("sha256").update(sessionToken).digest("hex") });
+    return send(res, 201, { ok: true, sessionId, sessionToken });
   }
   if (url.pathname === "/api/desktop/next" && req.method === "GET") {
     const sessionId = url.searchParams.get("sessionId") || "";
     const session = desktopSessions.get(sessionId);
-    if (!session) return send(res, 404, { ok: false, error: "Desktop session not found" });
+    const suppliedToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
+    if (!session || !suppliedToken || createHash("sha256").update(suppliedToken).digest("hex") !== session.tokenHash) return send(res, 404, { ok: false, error: "Desktop session not found" });
     session.lastSeen = Date.now();
     const job = session.queue.shift();
     return send(res, 200, { ok: true, job: job || null });
@@ -618,7 +620,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/desktop/result" && req.method === "POST") {
     const body = await readJson(req);
     const job = desktopJobs.get(String(body.jobId || ""));
-    if (!job || job.sessionId !== body.sessionId) return send(res, 404, { ok: false, error: "Desktop job not found" });
+    const session = desktopSessions.get(String(body.sessionId || ""));
+    const suppliedToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
+    if (!job || job.sessionId !== body.sessionId || !session || !suppliedToken || createHash("sha256").update(suppliedToken).digest("hex") !== session.tokenHash) return send(res, 404, { ok: false, error: "Desktop job not found" });
     job.resolve(body.result && typeof body.result === "object" ? body.result : { ok: false, error: "Invalid desktop result" });
     desktopJobs.delete(String(body.jobId));
     return send(res, 200, { ok: true });
@@ -634,7 +638,10 @@ const server = http.createServer(async (req, res) => {
       const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
       if (!prompt || prompt.length > 30000) return send(res, 400, { error: "اكتب طلباً بين حرف واحد و30000 حرف" });
       const desktopSessionId = typeof body.desktopSessionId === "string" ? body.desktopSessionId : "";
-      const result = await runAgent(prompt, body.history, desktopSessionId);
+      const desktopSessionToken = typeof body.desktopSessionToken === "string" ? body.desktopSessionToken : "";
+      const desktopSession = desktopSessions.get(desktopSessionId);
+      const validDesktopSession = desktopSession && desktopSessionToken && createHash("sha256").update(desktopSessionToken).digest("hex") === desktopSession.tokenHash;
+      const result = await runAgent(prompt, body.history, validDesktopSession ? desktopSessionId : "");
       return send(res, 200, result);
     } catch (error) {
       const status = Number(error.status) || (error.code === "MANAGED_LLM_UNAVAILABLE" ? 503 : 502);
