@@ -519,7 +519,7 @@ async function submitPrompt(promptOverride = null, resumed = false) {
     const response = await fetchWithTimeout(AGENT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: value, history: chatHistory.slice(-8), desktopSessionId })
+      body: JSON.stringify({ prompt: value, history: chatHistory.slice(-8), desktopSessionId, desktopSessionToken })
     }, 75000);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "تعذّر تنفيذ طلب الوكيل");
@@ -879,6 +879,7 @@ window.addEventListener("appinstalled", () => {
 
 const DESKTOP_CONFIG_KEY = "redro-forge-desktop-config-v1";
 let desktopSessionId = "";
+let desktopSessionToken = "";
 let desktopRelayRunning = false;
 let desktopRelayStopped = false;
 
@@ -954,7 +955,7 @@ async function desktopRelayLoop(config, sessionId) {
   desktopRelayStopped = false;
   while (!desktopRelayStopped && desktopSessionId === sessionId) {
     try {
-      const response = await fetchWithTimeout(apiUrl("/api/desktop/next?sessionId=" + encodeURIComponent(sessionId)), { cache: "no-store" }, 10000);
+      const response = await fetchWithTimeout(apiUrl("/api/desktop/next?sessionId=" + encodeURIComponent(sessionId)), { headers: { Authorization: "Bearer " + desktopSessionToken }, cache: "no-store" }, 10000);
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.ok) throw new Error(data.error || "تعذر استقبال طلبات اللابتوب");
       if (!data.job) {
@@ -966,13 +967,14 @@ async function desktopRelayLoop(config, sessionId) {
       catch (error) { result = { ok: false, error: String(error.message || "تعذر تنفيذ العملية").slice(0, 800) }; }
       await fetchWithTimeout(apiUrl("/api/desktop/result"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + desktopSessionToken },
         body: JSON.stringify({ sessionId, jobId: data.job.id, result })
       }, 12000);
     } catch (error) {
       if (desktopRelayStopped || desktopSessionId !== sessionId) break;
       desktopSetState(false, "انقطع جسر المتصفح: " + (error.message || "خطأ اتصال") + ". أعد الاتصال.");
       desktopSessionId = "";
+      desktopSessionToken = "";
       break;
     }
   }
@@ -993,11 +995,13 @@ async function connectDesktop() {
     const session = await sessionResponse.json().catch(() => ({}));
     if (!sessionResponse.ok || !session.sessionId) throw new Error(session.error || "تعذر إنشاء جلسة الربط");
     desktopSessionId = session.sessionId;
+    desktopSessionToken = session.sessionToken;
     saveDesktopConfig();
     desktopSetState(true, "متصل بمجلد العمل: " + (health.workspace || "المجلد المحدد") + ". يمكنك الآن طلب العمل على ملفات اللابتوب.");
     desktopRelayLoop(config, desktopSessionId);
   } catch (error) {
     desktopSessionId = "";
+    desktopSessionToken = "";
     desktopSetState(false, "تعذر الاتصال: " + (error.message || "خطأ غير معروف") + ". تحقق من تشغيل الخدمة وإعداد FORGE_WEB_ORIGIN.");
     $("connectDesktop").disabled = false;
   }
@@ -1006,6 +1010,7 @@ async function connectDesktop() {
 function disconnectDesktop() {
   desktopRelayStopped = true;
   desktopSessionId = "";
+  desktopSessionToken = "";
   desktopSetState(false, "تم قطع اتصال المتصفح بخدمة اللابتوب.");
 }
 
