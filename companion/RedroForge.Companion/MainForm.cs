@@ -1,3 +1,5 @@
+using RedroForge.Companion.Security;
+
 namespace RedroForge.Companion;
 
 public sealed class MainForm : Form
@@ -5,6 +7,7 @@ public sealed class MainForm : Form
     private readonly Label _status;
     private readonly Label _details;
     private readonly Button _stopButton;
+    private readonly SessionAuthorizationService _authorization = new();
 
     public MainForm()
     {
@@ -71,7 +74,7 @@ public sealed class MainForm : Form
 
         _stopButton = new Button
         {
-            Text = "إغلاق Companion",
+            Text = "إيقاف الجلسات وإغلاق Companion",
             Location = new Point(28, 310),
             Size = new Size(170, 42),
             FlatStyle = FlatStyle.Flat,
@@ -80,7 +83,12 @@ public sealed class MainForm : Form
             Cursor = Cursors.Hand
         };
         _stopButton.FlatAppearance.BorderSize = 0;
-        _stopButton.Click += (_, _) => Close();
+        _stopButton.Click += (_, _) =>
+        {
+            _authorization.RevokeAll();
+            Close();
+        };
+        FormClosing += (_, _) => _authorization.RevokeAll();
 
         var footer = new Label
         {
