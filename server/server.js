@@ -532,7 +532,7 @@ async function callLlm(messages, tools = toolDefinitions) {
 }
 
 function operationLabel(name) {
-  return ({ desktop_list_files: "استعراض ملفات اللابتوب", desktop_read_file: "قراءة ملف من اللابتوب", desktop_write_file: "تعديل ملف على اللابتوب", desktop_run_task: "تشغيل مهمة على اللابتوب", inspect_workspace: "استعراض الملفات", read_file: "قراءة ملف", read_files: "قراءة ملفات متعددة", search_files: "البحث داخل الملفات", find_files: "البحث عن ملفات", write_file: "كتابة ملف", replace_text: "استبدال نص", check_file: "فحص ملف", check_workspace: "فحص مساحة العمل" })[name] || name;
+  return ({ desktop_system_diagnostics: "فحص معلومات النظام والأجهزة", desktop_list_files: "استعراض ملفات اللابتوب", desktop_read_file: "قراءة ملف من اللابتوب", desktop_write_file: "تعديل ملف على اللابتوب", desktop_run_task: "تشغيل مهمة على اللابتوب", inspect_workspace: "استعراض الملفات", read_file: "قراءة ملف", read_files: "قراءة ملفات متعددة", search_files: "البحث داخل الملفات", find_files: "البحث عن ملفات", write_file: "كتابة ملف", replace_text: "استبدال نص", check_file: "فحص ملف", check_workspace: "فحص مساحة العمل" })[name] || name;
 }
 
 async function runAgent(prompt, history, desktopSessionId) {
