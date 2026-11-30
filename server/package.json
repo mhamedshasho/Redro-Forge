@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "desktop-agent": "node desktop-agent.js",
     "license:keys": "node issue-license-keys.mjs",
     "license:issue": "node --env-file=.env issue-license.mjs",
     "ocr:download": "node download-ocr-data.mjs",
