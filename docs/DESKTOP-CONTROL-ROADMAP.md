@@ -106,3 +106,30 @@ The reference describes a native host agent, DXGI Desktop Duplication, WebRTC me
 - [ ] Add durable task checkpoints and idempotent tool execution so a restart or model switch resumes from the last completed operation without repeating unsafe side effects.
 
 Do not treat the diagnostics path as verified until the Windows host test passes. Do not enable power, screen, or input actions until the network channel and its local consent/revoke controls are implemented and tested.
+
+
+## Additional AI product work — 2026-12-01
+
+### Implemented in managed Node service
+- [x] Add a bounded exact-response cache for safe direct text answers only; bypass tool messages, tool calls and likely time-sensitive requests.
+- [x] Add per-task output-token ceilings and a global fallback ceiling.
+- [x] Add optional Langfuse usage/latency/cache telemetry without recording prompts, completions, file contents or tool arguments.
+- [x] Allow the managed OpenAI-compatible upstream to be configured with `FORGE_LLM_BASE_URL`, enabling a separately deployed LiteLLM gateway without exposing provider credentials in the client.
+- [ ] Deploy and load-test LiteLLM as the managed gateway; configure model aliases, provider credentials, budgets and fallback policy on the server.
+- [ ] Add GPTCache semantic caching only after isolation, privacy, freshness and false-hit evaluation; exact cache is the only active cache today.
+- [ ] Package and benchmark a Microsoft LLMLingua compression worker; preserve system policy, latest user message, tool schemas, code and exact tool outputs.
+- [ ] Run Langfuse ingestion integration tests against the selected deployment and verify usage field compatibility across providers.
+- [ ] Add per-task cost/quality evaluations and regression thresholds before automatically changing model routing.
+
+### Expressive avatar
+- [ ] Select or create a licensed VRM character asset suitable for Redro branding.
+- [ ] Integrate Three.js and `@pixiv/three-vrm` with lazy loading and a static fallback.
+- [ ] Connect avatar states to listening, thinking, tool execution, success, clarification and correction events.
+- [ ] Add speech lip-sync only when audio playback is active; pause rendering when hidden and honor reduced-motion settings.
+- [ ] Test battery, memory and frame rate on representative Android devices before enabling 3D by default.
+
+### Product onboarding / zero-configuration target
+- [ ] Replace end-user provider/API configuration with a managed account and server-side provider configuration.
+- [ ] First-run Windows setup: install Companion, sign in, pair once, review permissions; subsequent use should require no terminal commands or API key entry.
+- [ ] Keep provider secrets, Langfuse credentials, LiteLLM configuration and model routing exclusively in managed deployment secrets.
+- [ ] Add health checks and a clear service state for AI availability, PC connectivity and model fallback; never imply unlimited quota.
