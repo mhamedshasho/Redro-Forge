@@ -24,6 +24,11 @@ const maxToolRounds = 10;
 const maxToolCalls = 32;
 const desktopSessions = new Map();
 const desktopJobs = new Map();
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, session] of desktopSessions) if (now - session.lastSeen > 120000) desktopSessions.delete(id);
+  for (const [id, job] of desktopJobs) if (now - job.createdAt > 120000) { desktopJobs.delete(id); job.resolve({ ok: false, error: "انتهت صلاحية طلب اللابتوب" }); }
+}, 60000).unref?.();
 const desktopToolDefinitions = [
   { type: "function", function: { name: "desktop_list_files", description: "استعرض ملفات ومجلدات مساحة العمل المحددة على لابتوب المستخدم عبر Desktop Agent المتصل.", parameters: { type: "object", properties: { path: { type: "string", description: "مسار مجلد نسبي، الافتراضي ." } }, additionalProperties: false } } },
   { type: "function", function: { name: "desktop_read_file", description: "اقرأ ملفاً نصياً من لابتوب المستخدم. يجب قراءة الملف قبل تعديله.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false } } },
