@@ -133,3 +133,46 @@ Do not treat the diagnostics path as verified until the Windows host test passes
 - [ ] First-run Windows setup: install Companion, sign in, pair once, review permissions; subsequent use should require no terminal commands or API key entry.
 - [ ] Keep provider secrets, Langfuse credentials, LiteLLM configuration and model routing exclusively in managed deployment secrets.
 - [ ] Add health checks and a clear service state for AI availability, PC connectivity and model fallback; never imply unlimited quota.
+
+
+## Local-first workstation and application management — 2026-12-01
+
+### Product decision
+The Windows PC is the source of truth for work data and execution. The phone is a remote console and should not become the primary data store. Cloud services may provide AI inference and authenticated relay only; they must not be the only copy of user projects, conversations, settings, task history or backups.
+
+### Local persistence foundation
+- [x] Add Storage/LocalWorkspaceStore.cs to the Windows Companion foundation.
+- [x] Store data under the user's LocalAppData Redro/Forge directory, independent of browser cache.
+- [x] Write through a temporary file and atomic replacement.
+- [x] Keep up to 20 rolling local backup snapshots and validate the backup envelope before restore.
+- [ ] Connect conversations, projects, task checkpoints, app settings, file-operation journal and AI memory to the local store.
+- [ ] Add UI for backup status, browse/restore, scheduled backup and export to a user-selected external drive.
+- [ ] Encrypt sensitive tokens and credentials with Windows DPAPI/Credential Manager; do not put secrets in ordinary JSON.
+- [ ] Add schema migrations, corruption recovery and automated restore tests.
+- [ ] Keep optional cloud sync off by default; local data must remain usable without it.
+
+### Local task execution and creative applications
+- [ ] Add a host-side task runner with typed, allowlisted capabilities rather than unrestricted shell access.
+- [ ] Detect installed applications, versions, file associations and supported automation interfaces.
+- [ ] Add CorelDRAW integration as a dedicated capability: detect installation, open user-selected CDR/SVG/PDF/EPS assets, create/export supported documents, and automate only through documented CorelDRAW SDK/VBA/COM interfaces available in the installed edition.
+- [ ] For unsupported CorelDRAW actions, explain the limitation and open the relevant document/UI rather than pretending the operation completed.
+- [ ] Route image creation to an installed local image model/runtime when available; otherwise disclose that a cloud inference call is required. Check GPU, VRAM, RAM and disk requirements before offering local generation.
+- [ ] Keep source assets, prompts, intermediate files and final exports on the PC by default. Never upload user artwork without a clear action and disclosure.
+- [ ] Add app-specific adapters only when a reliable documented interface exists; do not automate arbitrary UI coordinates as the default integration.
+
+### Windows setup and software manager
+- [ ] Deliver a signed Windows installer/bootstrapper that installs the Companion and required runtime prerequisites without terminal commands.
+- [ ] First-run wizard detects Windows version, architecture, RAM, free disk space, GPU and required runtimes.
+- [ ] Use trusted vendor installers and Windows Package Manager (winget) sources where applicable; verify publisher, package identity, signature and download hash when available.
+- [ ] Provide install, update, repair, uninstall and dependency status in one visible dashboard.
+- [ ] Download packages in the background only after the user chooses the requested software; show source, publisher, size and required permissions.
+- [ ] Request elevation only for the specific installer action that requires it, through standard Windows UAC. Never suppress UAC or elevate the entire Companion.
+- [ ] Support licensed software such as CorelDRAW only through official installer/account/licensing flows. Do not bypass activation, license checks or vendor protections; the user may need to sign in or approve a license.
+- [ ] Create restore points or app-specific rollback plans where supported; record every change and provide uninstall/rollback options.
+- [ ] No unattended installation of unknown packages, drivers, cracked software, security tools or system components.
+
+### Local-first guarantees and boundaries
+- Work files and backups stay on the PC by default.
+- Phone access uses encrypted authenticated outbound connection; remote tasks execute on the PC.
+- Cloud AI inference can receive only the context required for a task, with user-visible disclosure and local-only mode when a compatible local model is installed.
+- "Do everything automatically" means orchestrating supported, trusted, reversible tasks. It does not mean bypassing Windows UAC, license activation, account sign-in, vendor terms or explicit security approvals.
