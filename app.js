@@ -519,7 +519,7 @@ async function submitPrompt(promptOverride = null, resumed = false) {
     const response = await fetchWithTimeout(AGENT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: value, history: chatHistory.slice(-8) })
+      body: JSON.stringify({ prompt: value, history: chatHistory.slice(-8), desktopSessionId })
     }, 75000);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "تعذّر تنفيذ طلب الوكيل");
@@ -875,6 +875,149 @@ window.addEventListener("appinstalled", () => {
   $("installApp").hidden = true;
   notify("تم تثبيت REDRO FORGE");
 });
+
+
+const DESKTOP_CONFIG_KEY = "redro-forge-desktop-config-v1";
+let desktopSessionId = "";
+let desktopRelayRunning = false;
+let desktopRelayStopped = false;
+
+function desktopSetState(connected, message) {
+  const state = $("desktopState");
+  if (state) {
+    state.textContent = connected ? "متصل" : "غير متصل";
+    state.classList.toggle("online", connected);
+  }
+  if ($("connectDesktop")) $("connectDesktop").disabled = connected;
+  if ($("disconnectDesktop")) $("disconnectDesktop").disabled = !connected;
+  if ($("desktopHelp") && message) $("desktopHelp").textContent = message;
+}
+
+function desktopConfig() {
+  return {
+    url: $("desktopUrl").value.trim().replace(/\/$/, ""),
+    token: $("desktopToken").value.trim()
+  };
+}
+
+function saveDesktopConfig() {
+  try { localStorage.setItem(DESKTOP_CONFIG_KEY, JSON.stringify(desktopConfig())); } catch {}
+}
+
+async function desktopLocalRequest(config, route, options = {}) {
+  const response = await fetchWithTimeout(config.url + route, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      Authorization: "Bearer " + config.token,
+      ...(options.body ? { "Content-Type": "application/json" } : {})
+    },
+    mode: "cors",
+    cache: "no-store"
+  }, 12000);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.ok === false) throw new Error(data.error || "فشل الاتصال بخدمة اللابتوب");
+  return data;
+}
+
+async function desktopExecuteJob(config, job) {
+  const args = job.args || {};
+  if (job.action === "desktop_list_files") {
+    const query = "?path=" + encodeURIComponent(args.path || ".");
+    return await desktopLocalRequest(config, "/workspace" + query);
+  }
+  if (job.action === "desktop_read_file") {
+    return await desktopLocalRequest(config, "/files/read", { method: "POST", body: JSON.stringify({ path: args.path }) });
+  }
+  if (job.action === "desktop_write_file") {
+    return await desktopLocalRequest(config, "/files/write", {
+      method: "POST",
+      body: JSON.stringify({ path: args.path, content: args.content, expectedSha256: args.expectedSha256 })
+    });
+  }
+  if (job.action === "desktop_run_task") {
+    const task = String(args.task || "");
+    if (!window.confirm("سيتم تشغيل npm run " + task + " داخل مجلد العمل المحدد على اللابتوب. هل توافق؟")) {
+      return { ok: false, error: "رفض المستخدم تشغيل المهمة" };
+    }
+    return await desktopLocalRequest(config, "/tasks/run", {
+      method: "POST",
+      body: JSON.stringify({ task, confirm: true })
+    });
+  }
+  throw new Error("عملية Desktop Agent غير معروفة");
+}
+
+async function desktopRelayLoop(config, sessionId) {
+  if (desktopRelayRunning) return;
+  desktopRelayRunning = true;
+  desktopRelayStopped = false;
+  while (!desktopRelayStopped && desktopSessionId === sessionId) {
+    try {
+      const response = await fetchWithTimeout(apiUrl("/api/desktop/next?sessionId=" + encodeURIComponent(sessionId)), { cache: "no-store" }, 10000);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || "تعذر استقبال طلبات اللابتوب");
+      if (!data.job) {
+        await new Promise((resolve) => setTimeout(resolve, 650));
+        continue;
+      }
+      let result;
+      try { result = await desktopExecuteJob(config, data.job); }
+      catch (error) { result = { ok: false, error: String(error.message || "تعذر تنفيذ العملية").slice(0, 800) }; }
+      await fetchWithTimeout(apiUrl("/api/desktop/result"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, jobId: data.job.id, result })
+      }, 12000);
+    } catch (error) {
+      if (desktopRelayStopped || desktopSessionId !== sessionId) break;
+      desktopSetState(false, "انقطع جسر المتصفح: " + (error.message || "خطأ اتصال") + ". أعد الاتصال.");
+      desktopSessionId = "";
+      break;
+    }
+  }
+  desktopRelayRunning = false;
+}
+
+async function connectDesktop() {
+  const config = desktopConfig();
+  if (!config.url || !config.token) {
+    desktopSetState(false, "أدخل عنوان الخدمة والرمز السري أولاً.");
+    return;
+  }
+  $("connectDesktop").disabled = true;
+  desktopSetState(false, "جارٍ التحقق من خدمة اللابتوب...");
+  try {
+    const health = await desktopLocalRequest(config, "/health");
+    const sessionResponse = await fetchWithTimeout(apiUrl("/api/desktop/session"), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, 12000);
+    const session = await sessionResponse.json().catch(() => ({}));
+    if (!sessionResponse.ok || !session.sessionId) throw new Error(session.error || "تعذر إنشاء جلسة الربط");
+    desktopSessionId = session.sessionId;
+    saveDesktopConfig();
+    desktopSetState(true, "متصل بمجلد العمل: " + (health.workspace || "المجلد المحدد") + ". يمكنك الآن طلب العمل على ملفات اللابتوب.");
+    desktopRelayLoop(config, desktopSessionId);
+  } catch (error) {
+    desktopSessionId = "";
+    desktopSetState(false, "تعذر الاتصال: " + (error.message || "خطأ غير معروف") + ". تحقق من تشغيل الخدمة وإعداد FORGE_WEB_ORIGIN.");
+    $("connectDesktop").disabled = false;
+  }
+}
+
+function disconnectDesktop() {
+  desktopRelayStopped = true;
+  desktopSessionId = "";
+  desktopSetState(false, "تم قطع اتصال المتصفح بخدمة اللابتوب.");
+}
+
+$("connectDesktop").addEventListener("click", connectDesktop);
+$("disconnectDesktop").addEventListener("click", disconnectDesktop);
+try {
+  const savedDesktopConfig = JSON.parse(localStorage.getItem(DESKTOP_CONFIG_KEY) || "null");
+  if (savedDesktopConfig) {
+    $("desktopUrl").value = typeof savedDesktopConfig.url === "string" ? savedDesktopConfig.url : "http://127.0.0.1:4317";
+    $("desktopToken").value = typeof savedDesktopConfig.token === "string" ? savedDesktopConfig.token : "";
+  }
+} catch {}
 
 checkAgent().then(() => resumePendingPrompt());
 $("convertFile").addEventListener("change", (event) => acceptConvertFile(event.target.files[0]));
