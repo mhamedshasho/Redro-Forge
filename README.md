@@ -18,13 +18,26 @@ REDRO FORGE يحوّل الطلبات الطبيعية إلى عمل برمجي 
 - **REDRO FORGE Desktop Agent:** خدمة Node.js اختيارية على اللابتوب.
 - **Browser Relay:** جسر يمرر طلبات أدوات الوكيل من الخادم المُدار إلى المتصفح ثم إلى Desktop Agent المحلي.
 - **Windows diagnostics:** فحص قراءة فقط لمعلومات Windows 10/11 والأجهزة من واجهة Forge. عند طلب المساعد للتقرير تظهر موافقة منفصلة قبل إرساله إلى خدمة الذكاء الاصطناعي، مع استبعاد اسم الكمبيوتر وتسميات الأقراص وأسماء محولات الشبكة.
+- **Windows Companion foundation:** تطبيق .NET 8 ظاهر للمستخدم، يعمل بصلاحيات المستخدم العادي. النسخة الحالية هي هيكل واجهة فقط ولا تنفذ اتصالاً عن بُعد أو أوامر نظام.
 
 ## البنية
 
 - `index.html`, `styles.css`, `app.js`: واجهة PWA.
 - `server/server.js`: خادم الوكيل المُدار وحلقة الأدوات ووسيط Desktop Relay.
 - `server/desktop-agent.js`: خدمة محلية على جهاز المستخدم.
+- `companion/RedroForge.Companion/`: تطبيق Windows Native Companion التأسيسي.
+- `docs/DESKTOP-CONTROL-ROADMAP.md`: مراحل التحكم الآمن بسطح المكتب.
 - `docs/AI-ORCHESTRATION.md`: تفاصيل تدفق الأدوات وحدود التنفيذ.
+
+## بناء Windows Companion
+
+يتطلب Windows 10 أو Windows 11 و.NET 8 SDK:
+
+```powershell
+dotnet build .\\companion\\RedroForge.Companion\\RedroForge.Companion.csproj
+```
+
+التطبيق يعمل بمستوى صلاحيات المستخدم الحالي (`asInvoker`) ولا يطلب صلاحيات Administrator. لم يتم تنفيذ أو التحقق من عملية البناء على Windows ضمن هذه التعديلات.
 
 ## تشغيل الخادم المُدار
 
