@@ -95,9 +95,14 @@ The reference describes a native host agent, DXGI Desktop Duplication, WebRTC me
 - [x] Added typed, separate session capabilities, a maximum 15-minute grant model, local approval prompt, and local JSONL audit logging. Approval is durably logged before activation; audit failure blocks a new grant. Revocation is fail-closed in memory. This layer is not yet connected to network transport.
 - [x] Added `OneTimePairingCodeService`: eight cryptographically random digits, two-minute expiry, salted SHA-256 hash held in memory, constant-time hash comparison, five-attempt limit, single-use consumption, and explicit revoke. It is not wired to the phone, server, or approval UI.
 - [ ] Wire one-time pairing to authenticated outbound signaling; add TLS-protected exchange, short-lived session credentials, replay protection, visible active-session state, and immediate local revoke.
+- [ ] Implement cloud-mediated file upload/download with chunking, checksum verification, resumable transfer, user-selected destination and safe file-name/path handling.
+- [ ] Add explicit Windows document-open action for user-selected files (including Microsoft Word when installed); PDF import/convert and inserting extracted PDF text into a Word document must remain distinct user-confirmed actions.
+- [ ] Build an Android APK wrapper or native client after confirming the production Forge URL; PWA installation is not an APK release.
 - [ ] Run node --check on both server entry points and perform authenticated endpoint tests on Windows 10 and Windows 11.
 - [ ] Build and sign the native Windows companion. The current shell has not been built or tested on Windows.
 - [ ] Add an authenticated outbound companion channel for phone-initiated power commands; do not use the phone browser's localhost connection as a remote transport.
 - [ ] Keep remote power controls disabled in the phone UI until the companion channel is implemented and tested.
+- [x] Add task-aware model selection and ordered fallback candidates for compatible chat-completions providers; retry on quota/rate-limit, transient server and network failures.
+- [ ] Add durable task checkpoints and idempotent tool execution so a restart or model switch resumes from the last completed operation without repeating unsafe side effects.
 
 Do not treat the diagnostics path as verified until the Windows host test passes. Do not enable power, screen, or input actions until the network channel and its local consent/revoke controls are implemented and tested.
