@@ -892,6 +892,9 @@ function desktopSetState(connected, message) {
   if ($("connectDesktop")) $("connectDesktop").disabled = connected;
   if ($("disconnectDesktop")) $("disconnectDesktop").disabled = !connected;
   if ($("desktopDiagnostics")) $("desktopDiagnostics").disabled = !connected;
+  ["powerShutdown", "powerRestart", "powerCancel"].forEach((id) => {
+    if ($(id)) $(id).disabled = !connected;
+  });
   if ($("desktopHelp") && message) $("desktopHelp").textContent = message;
 }
 
