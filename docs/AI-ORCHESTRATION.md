@@ -102,3 +102,30 @@ Avatar states should be task-grounded and transparent:
 The avatar may react to explicit user feedback (for example, positive or negative rating) and should record actionable quality feedback. It should not claim to feel shame, guilt, or human emotions, and should not flatter or emotionally pressure the user. A neutral "I found an error; I'll correct it" state is preferable to simulated humiliation.
 
 Performance requirements: lazy-load the 3D model, offer a static 2D fallback, pause animation when hidden, and keep speech/lip-sync optional to reduce battery and CPU use on phones.
+
+
+## Implemented AI efficiency foundation
+
+`server/ai-efficiency.js` currently provides:
+- A bounded, process-local exact-response cache (250 entries, configurable TTL capped at 10 minutes). It only caches direct text completions with no tool calls or tool messages, and bypasses likely time-sensitive questions. Desktop actions and tool results are never cached.
+- Per-task output token budgets through `FORGE_MAX_OUTPUT_TOKENS` and `FORGE_MAX_TOKENS_<TASK>`. Provider compatibility varies; the gateway must accept the OpenAI-compatible `max_tokens` field.
+- Optional Langfuse ingestion using server-only credentials. The added trace payload records task class, model, latency, usage counts, and cache status; it intentionally omits prompts, completions, file contents and tool arguments.
+
+LiteLLM is supported as an OpenAI-compatible upstream by setting `FORGE_LLM_BASE_URL` to its API base URL and storing its credential in the managed server environment. The existing model router remains responsible for task-specific model choice and fallback. A separate LiteLLM deployment is not automatically provisioned by this repository.
+
+## Research integrations not yet active
+
+- GPTCache semantic matching is not enabled. The current exact cache is deliberately narrower and safer. A semantic adapter must add tenant/session isolation, strict similarity thresholds, TTL and explicit bypass for private context, live state and side-effecting tools before it is enabled.
+- Microsoft LLMLingua is not running inside the Node server. It requires a Python/model runtime or a separately deployed compressor service. It must only compress older conversational context; never compress system policy, the latest user request, tool schemas, code, paths, or tool outputs. Keep original context as fallback.
+- Three-VRM is a renderer for VRM characters, not a character asset or a complete speech/lip-sync engine. The repository does not yet include a licensed VRM model or three.js/three-vrm runtime. The avatar remains pending until an asset and mobile performance target are selected.
+- Langfuse is telemetry, not a token optimizer by itself. Use its measurements to tune budgets and routing rather than assuming it reduces cost automatically.
+
+## Managed environment configuration
+
+- `FORGE_LLM_BASE_URL`: optional OpenAI-compatible upstream base URL (for example a self-hosted LiteLLM proxy).
+- `FORGE_RESPONSE_CACHE_TTL_MS`: exact cache TTL, default 120000 ms, maximum 600000 ms.
+- `FORGE_MAX_OUTPUT_TOKENS`: default output budget, default 1800.
+- `FORGE_MAX_TOKENS_CODE`, `FORGE_MAX_TOKENS_REASONING`, `FORGE_MAX_TOKENS_DOCUMENT`, `FORGE_MAX_TOKENS_FAST`, `FORGE_MAX_TOKENS_DEFAULT`: optional per-task overrides.
+- `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`: optional Langfuse server-side credentials and endpoint.
+
+All of these are deployment-side settings. End users do not type API keys or provider settings into the Forge UI.
