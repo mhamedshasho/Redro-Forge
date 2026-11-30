@@ -94,5 +94,7 @@ The reference describes a native host agent, DXGI Desktop Duplication, WebRTC me
 - [x] Workspace route syntax was corrected during review; PowerShell is invoked with a fixed argument list and no execution-policy override.
 - [ ] Run `node --check` on both server entry points and perform authenticated endpoint tests on Windows 10 and Windows 11.
 - [ ] Build and sign the separate native Windows companion. No native capture, WebRTC media, or input-control implementation is shipped yet.
+- [ ] Add an authenticated outbound companion channel for phone-initiated power commands; do not use the phone browser's localhost connection as a remote transport.
+- [ ] Keep remote power controls disabled in the phone UI until the companion channel is implemented and tested.
 
 Do not treat the diagnostics path as verified until the Windows host test passes. The next implementation milestone remains a native companion with explicit local pairing, a visible session indicator, and an immediate local stop control before any screen or input capability is added.
