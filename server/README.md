@@ -32,7 +32,8 @@ npm run desktop-agent
 5. ينتظر الوكيل النتيجة ثم يكمل دورة النموذج.
 
 أدوات النموذج:
-- `desktop_system_diagnostics` (Windows 10/11 read-only hardware and OS inventory)\n- `desktop_list_files`
+- `desktop_system_diagnostics` (Windows 10/11 read-only hardware and OS inventory)
+- `desktop_list_files`
 - `desktop_read_file`
 - `desktop_write_file`
 - `desktop_run_task`
