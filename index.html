@@ -48,6 +48,12 @@
             <div class="service-copy"><strong id="serviceTitle">جارٍ فحص الاتصال</strong><p id="serviceMessage">نتحقق من الخادم المُدار. لا تحتاج إلى إدخال مفتاح أو إعداد مزود.</p></div>
             <button class="secondary-btn service-refresh" id="refreshAgent" type="button">إعادة الفحص</button>
           </div>
+          <section class="desktop-connect panel" aria-labelledby="desktopTitle">
+            <div class="desktop-connect-head"><div><span class="eyebrow">LOCAL LAPTOP BRIDGE</span><h2 id="desktopTitle">اتصال اللابتوب</h2><p>اربط الخدمة المحلية حتى يتمكن الوكيل من العمل داخل مجلد تختاره على جهازك.</p></div><span class="desktop-state" id="desktopState">غير متصل</span></div>
+            <div class="desktop-fields"><label>عنوان الخدمة<input id="desktopUrl" type="url" value="http://127.0.0.1:4317" autocomplete="url" spellcheck="false"></label><label>رمز الاتصال السري<input id="desktopToken" type="password" placeholder="ألصق الرمز الذي ضبطته على اللابتوب" autocomplete="off"></label></div>
+            <div class="desktop-actions"><button class="primary-btn" id="connectDesktop" type="button">اتصال باللابتوب</button><button class="secondary-btn" id="disconnectDesktop" type="button" disabled>قطع الاتصال</button></div>
+            <p class="desktop-help" id="desktopHelp">شغّل Desktop Agent على اللابتوب أولاً. لا تضع الرمز في مستودع GitHub ولا تشاركه.</p>
+          </section>
           <div class="quick-chips"><button data-prompt="أريد بناء تطبيق إدارة مهام يعمل دون إنترنت">تطبيق دون إنترنت <span>↗</span></button><button data-prompt="أريد بناء تطبيق Android مع لوحة تحكم">تطبيق Android <span>↗</span></button><button data-prompt="أريد بناء موقع ويب متجاوب">موقع ويب <span>↗</span></button></div>
         </div>
         <div class="chat-output" id="chatOutput" aria-live="polite"></div><div class="composer-wrap">
