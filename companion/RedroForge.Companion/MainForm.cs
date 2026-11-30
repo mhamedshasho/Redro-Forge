@@ -76,7 +76,7 @@ public sealed class MainForm : Form
         {
             Text = "إيقاف الجلسات وإغلاق Companion",
             Location = new Point(28, 310),
-            Size = new Size(170, 42),
+            Size = new Size(270, 42),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(145, 35, 43),
             ForeColor = Color.White,
