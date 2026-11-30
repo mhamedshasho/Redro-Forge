@@ -41,3 +41,18 @@ The Companion now includes a local workspace persistence primitive at Storage/Lo
 - Restore validates the Redro Forge backup format/version before replacing the current workspace file.
 
 This is a storage foundation only. It is not yet wired to chat history, projects, task checkpoints, app settings or the browser PWA. It does not currently encrypt workspace JSON; credentials and tokens must be stored separately using DPAPI or Windows Credential Manager before production use. Restore and crash-recovery tests are still required.
+
+
+## Secure outbound control channel foundation
+
+The Companion now includes `Networking/OutboundControlChannel.cs`, a .NET WebSocket client foundation with these constraints:
+
+- Accepts only a `wss://` endpoint; it does not open an inbound listener or require router port forwarding.
+- Obtains a short-lived bearer credential from an injected credential provider; it does not ask the user to paste API keys.
+- Reconnects with bounded exponential backoff and jitter.
+- Enforces a 64 KiB maximum text control frame and responds to the minimal `ping` health frame.
+- Does not execute received messages, invoke shell commands, capture the screen, or control input.
+
+### Integration status and important limitation
+
+This is a transport foundation, not a finished remote connection. It is not yet wired into `MainForm`, Windows startup/service registration, secure credential storage, phone pairing, a managed WSS endpoint, or a server-side message protocol. The application currently has no usable remote phone connection. The production endpoint and pairing/token lifecycle must be implemented and tested together before enabling it. A WSS client alone cannot defeat ISP or national-network blocking; if the approved endpoint is unreachable, the Companion must remain in local-only mode and report the failure clearly.
