@@ -923,7 +923,7 @@ async function desktopLocalRequest(config, route, options = {}) {
 
 async function desktopExecuteJob(config, job) {
   const args = job.args || {};
-  if (job.action === "desktop_list_files") {
+  if (job.action === "desktop_system_diagnostics") {\n    return await desktopLocalRequest(config, "/system/diagnostics");\n  }\n  if (job.action === "desktop_list_files") {
     const query = "?path=" + encodeURIComponent(args.path || ".");
     return await desktopLocalRequest(config, "/workspace" + query);
   }
