@@ -1,6 +1,6 @@
 import http from "node:http";
 import path from "node:path";
-import { realpath, readdir, readFile, writeFile, mkdir, stat } from "node:fs/promises";
+import { realpath, readdir, readFile, writeFile, stat } from "node:fs/promises";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -13,7 +13,7 @@ const WORKSPACE_INPUT = process.env.FORGE_DESKTOP_WORKSPACE || process.cwd();
 const ALLOWED_ORIGIN = process.env.FORGE_WEB_ORIGIN || "";
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_FILE = 1024 * 1024;
-const BLOCKED = new Set([".env", ".git", "node_modules", ".ssh", ".gnupg", "AppData", "Windows", "Program Files"]);
+const BLOCKED = new Set([".git", "node_modules", ".ssh", ".gnupg", ".aws", ".azure", "appdata", "windows", "program files", "license-private.pem", ".npmrc", ".pypirc", "id_rsa", "id_ed25519"]);
 const ALLOWED_TASKS = new Set(["build", "test", "lint"]);
 
 if (TOKEN.length < 32) {
@@ -66,7 +66,7 @@ async function bodyJson(req) {
 function relativePath(input) {
   if (typeof input !== "string" || !input.trim() || input.length > 500) throw new Error("Invalid path");
   const normalized = input.replace(/\\/g, "/");
-  if (path.posix.isAbsolute(normalized) || /^[a-zA-Z]:/.test(normalized) || normalized.split("/").some((part) => !part || part === "." || part === ".." || BLOCKED.has(part))) {
+  if (path.posix.isAbsolute(normalized) || /^[a-zA-Z]:/.test(normalized) || normalized.split("/").some((part) => !part || part === "." || part === ".." || BLOCKED.has(part.toLowerCase()) || part.toLowerCase().startsWith(".env"))) {
     throw new Error("Path is outside the permitted workspace or blocked");
   }
   return normalized;
@@ -89,7 +89,7 @@ async function resolveInside(input, allowMissing = false) {
 async function listDirectory(relative = ".") {
   const base = relative === "." ? WORKSPACE : (await resolveInside(relative)).absolute;
   const entries = await readdir(base, { withFileTypes: true });
-  return entries.filter((entry) => !BLOCKED.has(entry.name) && !entry.name.startsWith(".env"))
+  return entries.filter((entry) => !BLOCKED.has(entry.name.toLowerCase()) && !entry.name.toLowerCase().startsWith(".env"))
     .slice(0, 300).map((entry) => ({ name: entry.name, type: entry.isDirectory() ? "directory" : "file" }));
 }
 
