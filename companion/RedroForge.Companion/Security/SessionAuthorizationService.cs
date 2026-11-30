@@ -7,6 +7,7 @@ namespace RedroForge.Companion.Security;
 public sealed class SessionAuthorizationService
 {
     private static readonly TimeSpan MaximumGrantDuration = TimeSpan.FromMinutes(15);
+    private readonly object _sync = new();
     private readonly Dictionary<string, SessionGrant> _grants = new(StringComparer.Ordinal);
     private readonly string _auditPath;
 
@@ -23,14 +24,20 @@ public sealed class SessionAuthorizationService
     {
         if (!IsValidRequest(request))
         {
-            WriteAudit("rejected-invalid-request", request.SessionId, []);
+            WriteAudit("rejected-invalid-request", request?.SessionId ?? string.Empty, []);
             return null;
         }
 
-        var requested = request.RequestedCapabilities
-            .OrderBy(value => value)
-            .ToArray();
+        lock (_sync)
+        {
+            if (_grants.ContainsKey(request.SessionId))
+            {
+                WriteAudit("rejected-duplicate-session", request.SessionId, request.RequestedCapabilities);
+                return null;
+            }
+        }
 
+        var requested = request.RequestedCapabilities.OrderBy(value => value).ToArray();
         var scopeText = string.Join(Environment.NewLine, requested.Select(Describe));
         var device = SanitizeLabel(request.DeviceLabel);
         var prompt = $"طلب جهاز: {device}{Environment.NewLine}{Environment.NewLine}" +
@@ -65,37 +72,68 @@ public sealed class SessionAuthorizationService
             new HashSet<SessionCapability>(requested),
             expiresAt);
 
-        _grants[request.SessionId] = grant;
-        WriteAudit("approved", request.SessionId, requested);
+        lock (_sync)
+        {
+            if (_grants.ContainsKey(request.SessionId))
+            {
+                WriteAudit("rejected-duplicate-session", request.SessionId, requested);
+                return null;
+            }
+
+            WriteAudit("approved", request.SessionId, requested);
+            _grants.Add(request.SessionId, grant);
+        }
+
         return grant;
     }
 
     public bool IsAllowed(string sessionId, SessionCapability capability)
     {
-        if (!_grants.TryGetValue(sessionId, out var grant)) return false;
-        if (!grant.IsValidAt(DateTimeOffset.UtcNow))
+        if (string.IsNullOrWhiteSpace(sessionId)) return false;
+
+        lock (_sync)
         {
-            Revoke(sessionId, "expired");
-            return false;
+            if (!_grants.TryGetValue(sessionId, out var grant)) return false;
+
+            if (!grant.IsValidAt(DateTimeOffset.UtcNow))
+            {
+                _grants.Remove(sessionId);
+                TryWriteAudit("expired", sessionId, grant.Capabilities);
+                return false;
+            }
+
+            return grant.Allows(capability, DateTimeOffset.UtcNow);
         }
-        return grant.Allows(capability, DateTimeOffset.UtcNow);
     }
 
     public void Revoke(string sessionId, string reason = "local-stop")
     {
-        if (!_grants.Remove(sessionId, out var grant)) return;
-        WriteAudit(reason, sessionId, grant.Capabilities);
+        if (string.IsNullOrWhiteSpace(sessionId)) return;
+
+        lock (_sync)
+        {
+            if (!_grants.Remove(sessionId, out var grant)) return;
+            TryWriteAudit(reason, sessionId, grant.Capabilities);
+        }
     }
 
     public void RevokeAll()
     {
-        foreach (var sessionId in _grants.Keys.ToArray())
-            Revoke(sessionId);
+        lock (_sync)
+        {
+            foreach (var item in _grants.ToArray())
+            {
+                _grants.Remove(item.Key);
+                TryWriteAudit("local-stop", item.Key, item.Value.Capabilities);
+            }
+        }
     }
 
-    private static bool IsValidRequest(SessionRequest request)
+    private static bool IsValidRequest(SessionRequest? request)
     {
+        if (request is null) return false;
         if (string.IsNullOrWhiteSpace(request.SessionId) || request.SessionId.Length > 96) return false;
+        if (request.SessionId.Any(character => char.IsControl(character))) return false;
         if (string.IsNullOrWhiteSpace(request.DeviceLabel) || request.DeviceLabel.Length > 80) return false;
         if (request.RequestedCapabilities is null || request.RequestedCapabilities.Count is < 1 or > 3) return false;
         return request.RequestedCapabilities.All(capability => Enum.IsDefined(capability));
@@ -111,8 +149,16 @@ public sealed class SessionAuthorizationService
             capabilities = capabilities.Select(value => value.ToString()).OrderBy(value => value).ToArray()
         };
 
-        var line = JsonSerializer.Serialize(entry) + Environment.NewLine;
-        File.AppendAllText(_auditPath, line, Encoding.UTF8);
+        var line = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + Environment.NewLine);
+        using var stream = new FileStream(_auditPath, FileMode.Append, FileAccess.Write, FileShare.Read);
+        stream.Write(line);
+        stream.Flush(true);
+    }
+
+    private void TryWriteAudit(string action, string sessionId, IEnumerable<SessionCapability> capabilities)
+    {
+        try { WriteAudit(action, sessionId, capabilities); }
+        catch { }
     }
 
     private static string ShortSessionId(string value)
