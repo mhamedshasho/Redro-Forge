@@ -119,6 +119,29 @@ async function writeWorkspaceFile(input, content, expectedSha256) {
   return { ok: true, path: target.rel, bytes: Buffer.byteLength(content, "utf8") };
 }
 
+
+async function readWindowsDiagnostics() {
+  if (process.platform !== "win32") throw Object.assign(new Error("Windows diagnostics are available only on Windows 10/11"), { status: 400 });
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "$os = Get-CimInstance Win32_OperatingSystem",
+    "$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1 Name,NumberOfCores,NumberOfLogicalProcessors",
+    "$cs = Get-CimInstance Win32_ComputerSystem",
+    "$disks = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID,VolumeName,@{N='SizeGB';E={[math]::Round($_.Size/1GB,1)}},@{N='FreeGB';E={[math]::Round($_.FreeSpace/1GB,1)}})",
+    "$display = @(Get-CimInstance Win32_VideoController | Select-Object Name,CurrentHorizontalResolution,CurrentVerticalResolution,DriverVersion)",
+    "$network = @(Get-NetAdapter -ErrorAction SilentlyContinue | Select-Object Name,InterfaceDescription,Status,LinkSpeed)",
+    "[pscustomobject]@{ computer=$cs.Name; manufacturer=$cs.Manufacturer; model=$cs.Model; os=$os.Caption; version=$os.Version; build=$os.BuildNumber; architecture=$os.OSArchitecture; lastBoot=$os.LastBootUpTime; cpu=$cpu; memoryGB=[math]::Round($cs.TotalPhysicalMemory/1GB,1); disks=$disks; displays=$display; network=$network } | ConvertTo-Json -Depth 5 -Compress"
+  ].join("; ");
+  const { stdout } = await execFileAsync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], {
+    timeout: 15000,
+    maxBuffer: 256 * 1024,
+    windowsHide: true,
+    shell: false
+  });
+  const data = JSON.parse(String(stdout).trim());
+  return { ok: true, platform: "Windows", diagnostics: data, readOnly: true };
+}
+
 async function runApprovedTask(task, confirmed) {
   if (!confirmed) throw Object.assign(new Error("Explicit confirmation is required"), { status: 403 });
   if (!ALLOWED_TASKS.has(task)) throw Object.assign(new Error("Task is not allowlisted"), { status: 400 });
@@ -150,9 +173,9 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://" + HOST + ":" + PORT);
   try {
     if (req.method === "GET" && url.pathname === "/health") {
-      return send(res, 200, { ok: true, service: "REDRO FORGE Desktop Agent", workspace: WORKSPACE, host: HOST, port: PORT, capabilities: ["workspace.list", "file.read", "file.write", "task.build", "task.test", "task.lint"] });
+      return send(res, 200, { ok: true, service: "REDRO FORGE Desktop Agent", workspace: WORKSPACE, host: HOST, port: PORT, capabilities: ["workspace.list", "file.read", "file.write", "task.build", "task.test", "task.lint", "system.diagnostics.read"] });
     }
-    if (req.method === "GET" && url.pathname === "/workspace") {
+    if (req.method === "GET" && url.pathname === "/system/diagnostics") {\n      return send(res, 200, await readWindowsDiagnostics());\n    }\n    if (req.method === "GET" && url.pathname === "/workspace") {
       return send(res, 200, { ok: true, workspace: WORKSPACE, entries: await listDirectory(url.searchParams.get("path") || ".") });
     }
     if (req.method === "POST" && url.pathname === "/files/read") {
