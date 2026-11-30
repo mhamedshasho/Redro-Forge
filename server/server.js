@@ -460,6 +460,7 @@ async function requestDesktopTool(sessionId, name, args) {
   let resolveJob;
   const resultPromise = new Promise((resolve) => { resolveJob = resolve; });
   desktopJobs.set(jobId, { sessionId, resolve: resolveJob, createdAt: Date.now() });
+  if (session.queue.length >= 12) { desktopJobs.delete(jobId); throw new Error("طابور اللابتوب ممتلئ؛ انتظر حتى ينتهي الطلب السابق."); }
   session.queue.push({ id: jobId, action: name, args });
   const timer = setTimeout(() => {
     const job = desktopJobs.get(jobId);
@@ -598,6 +599,8 @@ const server = http.createServer(async (req, res) => {
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
   if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, pdf: true });
   if (url.pathname === "/api/desktop/session" && req.method === "POST") {
+    if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات إنشاء جلسات كثيرة. انتظر قليلاً." });
+    if (desktopSessions.size >= 100) return send(res, 503, { ok: false, error: "وصل الخادم إلى الحد المؤقت لجلسات اللابتوب." });
     const sessionId = randomUUID();
     desktopSessions.set(sessionId, { queue: [], lastSeen: Date.now() });
     return send(res, 201, { ok: true, sessionId });
