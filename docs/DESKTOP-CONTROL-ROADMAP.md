@@ -90,6 +90,7 @@ The reference describes a native host agent, DXGI Desktop Duplication, WebRTC me
 
 - [x] Read-only Windows diagnostics endpoint and model tool are present in the Node.js Desktop Agent path.
 - [x] Browser UI exposes a manual diagnostics action after the local agent connects.
+- [x] AI-requested diagnostics require an explicit browser confirmation before the report is sent to the managed AI service; machine name, disk volume labels and network adapter names are excluded.
 - [x] Workspace route syntax was corrected during review; PowerShell is invoked with a fixed argument list and no execution-policy override.
 - [ ] Run `node --check` on both server entry points and perform authenticated endpoint tests on Windows 10 and Windows 11.
 - [ ] Build and sign the separate native Windows companion. No native capture, WebRTC media, or input-control implementation is shipped yet.
