@@ -1018,6 +1018,37 @@ async function connectDesktop() {
   }
 }
 
+
+async function runDesktopPower(action) {
+  if (!desktopSessionId || !desktopSessionToken) return;
+  const labels = {
+    shutdown: "إيقاف تشغيل اللابتوب بعد 30 ثانية",
+    restart: "إعادة تشغيل اللابتوب بعد 30 ثانية",
+    cancel: "إلغاء أمر الإيقاف أو إعادة التشغيل المجدول"
+  };
+  const warning = action === "cancel"
+    ? "هل تريد إلغاء أمر الطاقة المجدول؟"
+    : "سيتم " + labels[action] + ". يمكنك إلغاء العملية خلال 30 ثانية من زر الإلغاء. هل تريد المتابعة؟";
+  if (!window.confirm(warning)) return;
+  const buttons = ["powerShutdown", "powerRestart", "powerCancel"].map((id) => $(id)).filter(Boolean);
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    const result = await desktopLocalRequest(desktopConfig(), "/system/power", {
+      method: "POST",
+      body: JSON.stringify({ action, confirm: true })
+    });
+    const message = action === "cancel" ? "تم إرسال طلب الإلغاء." : "تم جدولة العملية بعد 30 ثانية.";
+    if ($("desktopPowerStatus")) $("desktopPowerStatus").textContent = message;
+    notify(message);
+  } catch (error) {
+    const message = error.message || "تعذر تنفيذ أمر الطاقة.";
+    if ($("desktopPowerStatus")) $("desktopPowerStatus").textContent = message;
+    notify(message);
+  } finally {
+    buttons.forEach((button) => { button.disabled = !desktopSessionId; });
+  }
+}
+
 async function runDesktopDiagnostics() {
   const button = $("desktopDiagnostics");
   const output = $("desktopDiagnosticsOutput");
@@ -1044,6 +1075,9 @@ function disconnectDesktop() {
 
 $("connectDesktop").addEventListener("click", connectDesktop);
 $("desktopDiagnostics").addEventListener("click", runDesktopDiagnostics);
+$("powerShutdown").addEventListener("click", () => runDesktopPower("shutdown"));
+$("powerRestart").addEventListener("click", () => runDesktopPower("restart"));
+$("powerCancel").addEventListener("click", () => runDesktopPower("cancel"));
 $("disconnectDesktop").addEventListener("click", disconnectDesktop);
 try {
   const savedDesktopConfig = JSON.parse(sessionStorage.getItem(DESKTOP_CONFIG_KEY) || "null");
