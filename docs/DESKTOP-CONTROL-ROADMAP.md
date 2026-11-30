@@ -1,0 +1,87 @@
+# REDRO FORGE — Desktop Control Roadmap
+
+## Target platform
+
+Initial target: Windows 10/11 host and Android phone browser/PWA client. Confirm exact Windows build and Android browser during the first device test.
+
+## Architecture decision
+
+Keep the existing Node.js Desktop Agent for workspace files and bounded project tasks. Do not turn the HTTP agent into an unrestricted remote shell.
+
+Add a separate, signed native Windows companion for capabilities that Node/browser APIs cannot safely provide:
+- Capture the real Windows desktop with DXGI Desktop Duplication.
+- Encode and stream video using hardware H.264 when available, with a software fallback.
+- Establish a WebRTC peer connection; use a signaling service for session setup and ICE/STUN, with TURN only as a connectivity fallback.
+- Receive touch-derived pointer/keyboard events over a dedicated WebRTC data channel.
+- Inject only allowlisted mouse and keyboard events using Windows SendInput.
+- Require a local confirmation on the PC before granting control, show a persistent control indicator, and provide an immediate local stop/revoke control.
+
+The browser is the phone-side viewer/controller. It must not be presented as capable of controlling the Windows desktop by itself.
+
+## Feature workstreams
+
+### 1. Live screen on phone
+- Low-latency WebRTC video, adaptive bitrate and resolution.
+- Portrait/landscape responsive viewer, fit/fill, zoom, fullscreen and reconnect.
+- Visible connection quality, frame rate, latency and direct/relayed transport status.
+- No screen recording or persistence by default.
+
+### 2. Touch and keyboard control
+- Separate view permission from control permission.
+- Touch tap = click; drag = pointer movement; long press/right-click; two-finger scroll.
+- On-screen keyboard and modifier keys.
+- Coordinate mapping must account for source resolution, display scaling and letterboxing.
+- Host-side consent for every new control session; local revoke at all times.
+- No hidden input, credential capture, or unattended control by default.
+
+### 3. Desktop organization
+- Inventory Desktop, Downloads, Documents and user-selected folders only.
+- Propose grouping by file type, date and user-defined rules.
+- Preview every move/rename plan before applying.
+- Create an undo journal and support rollback.
+- Never delete, overwrite, or move system folders, application data, hidden security files, or files outside approved roots.
+- Duplicate detection should use hashes and report candidates; never auto-delete duplicates.
+
+### 4. File organization and management
+- Search, filter, sort, preview metadata and batch-select.
+- Create folders, move and rename with explicit preview/confirmation.
+- Optional backup copy before bulk changes.
+- Protect Windows, Program Files, AppData, user profile secrets, .ssh, browser profiles, and application data.
+- No arbitrary recursive cleanup.
+
+### 5. Windows settings panel
+Start with read-only diagnostics, then add narrow, documented actions:
+- Display resolution/scaling and monitor inventory (read first; change only with confirmation and rollback timer).
+- Sound output/input device selection and volume.
+- Wi-Fi status and network diagnostics (no password extraction).
+- Battery/power status and power-plan selection.
+- Storage usage and startup-app inventory (disable only selected entries with confirmation).
+- Windows Update status (view only initially).
+- Theme, wallpaper and accessibility preferences.
+- Each change must show current value, proposed value, impact, confirmation, result and rollback where supported.
+- No registry editor, arbitrary PowerShell, security-disable controls, account/password changes, or administrator elevation in the first release.
+
+## Delivery sequence
+
+1. **Foundation and threat model:** native companion packaging, pairing, session grants, logs, local stop, update/signing strategy.
+2. **Read-only diagnostics:** hardware/OS/display/storage/network inventory with privacy filtering.
+3. **Screen streaming:** real Windows capture to Android browser over WebRTC; verify on the actual laptop and phone.
+4. **Touch control:** explicit local approval, pointer mapping, keyboard, revoke and session audit.
+5. **File manager:** browse/search/preview, then safe create/move/rename with undo.
+6. **Desktop organizer:** dry-run proposals, user-approved batches and rollback.
+7. **Settings:** individual allowlisted controls with per-setting confirmation and rollback.
+
+## Deployment and operational requirements
+
+- Keep signaling separate from media; do not send screen video through the existing in-memory desktop job queue.
+- Use authenticated, short-lived pairing/session credentials and rate limits.
+- Use HTTPS for the web client and authenticated outbound signaling from the host; avoid exposing an unauthenticated inbound desktop port.
+- Use a persistent signaling service or shared state if the deployment scales beyond one server process.
+- Treat TURN relay as a possible bandwidth/cost fallback; display whether a session is direct or relayed.
+- The current Node.js Desktop Agent is not a native screen-capture or OS-control implementation. These capabilities require the native companion and real device testing.
+
+## Research reference
+
+Architecture pattern reviewed: https://github.com/jarethmt/asmltr/blob/8ef3857adb808dd0e0180f755a3b50778700dd5/docs/REMOTE-DESKTOP.md
+
+The reference describes a native host agent, DXGI Desktop Duplication, WebRTC media/data channels, touch-to-pointer mapping, Windows SendInput, separate view/control grants, and explicit local consent. It is an implementation design reference, not an official Windows specification or a security audit.
