@@ -93,6 +93,7 @@ The reference describes a native host agent, DXGI Desktop Duplication, WebRTC me
 - [x] AI-requested diagnostics require an explicit browser confirmation before the report is sent to the managed AI service; machine name, disk volume labels and network adapter names are excluded.
 - [x] Added the first visible .NET 8 Windows Forms Companion shell under companion/RedroForge.Companion; it runs asInvoker and clearly states that pairing, remote commands, capture and input are not implemented.
 - [x] Added typed, separate session capabilities, a maximum 15-minute grant model, local approval prompt, and local JSONL audit logging. Approval is durably logged before activation; audit failure blocks a new grant. Revocation is fail-closed in memory. This layer is not yet connected to network transport.
+- [x] Added a standalone one-time pairing-code primitive: eight cryptographically random digits, two-minute expiry, salted SHA-256 hash held in memory, constant-time hash comparison, five-attempt limit, single-use consumption, and explicit revoke. It is not wired to the phone, server, or approval UI.
 - [ ] Wire one-time pairing to authenticated outbound signaling; add TLS-protected exchange, short-lived session credentials, replay protection, visible active-session state, and immediate local revoke.
 - [ ] Run node --check on both server entry points and perform authenticated endpoint tests on Windows 10 and Windows 11.
 - [ ] Build and sign the native Windows companion. The current shell has not been built or tested on Windows.
