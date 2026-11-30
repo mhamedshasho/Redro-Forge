@@ -91,11 +91,12 @@ The reference describes a native host agent, DXGI Desktop Duplication, WebRTC me
 - [x] Read-only Windows diagnostics endpoint and model tool are present in the Node.js Desktop Agent path.
 - [x] Browser UI exposes a manual diagnostics action after the local agent connects.
 - [x] AI-requested diagnostics require an explicit browser confirmation before the report is sent to the managed AI service; machine name, disk volume labels and network adapter names are excluded.
-- [x] Added the first visible .NET 8 Windows Forms Companion shell under `companion/RedroForge.Companion`; it runs asInvoker and clearly states that pairing, remote commands, capture and input are not implemented.
-- [ ] Run `node --check` on both server entry points and perform authenticated endpoint tests on Windows 10 and Windows 11.
+- [x] Added the first visible .NET 8 Windows Forms Companion shell under companion/RedroForge.Companion; it runs asInvoker and clearly states that pairing, remote commands, capture and input are not implemented.
+- [x] Added typed, separate session capabilities, a maximum 15-minute grant model, local approval prompt, and local JSONL audit logging. This layer is not yet connected to network transport.
+- [ ] Connect authenticated outbound pairing/transport to the local approval flow; add replay protection, visible active-session state, and immediate local revoke.
+- [ ] Run node --check on both server entry points and perform authenticated endpoint tests on Windows 10 and Windows 11.
 - [ ] Build and sign the native Windows companion. The current shell has not been built or tested on Windows.
-- [ ] Implement authenticated outbound pairing/transport, per-session local approval, visible session indicator, immediate local revoke and audit logging before adding any remote command.
 - [ ] Add an authenticated outbound companion channel for phone-initiated power commands; do not use the phone browser's localhost connection as a remote transport.
 - [ ] Keep remote power controls disabled in the phone UI until the companion channel is implemented and tested.
 
-Do not treat the diagnostics path as verified until the Windows host test passes. The next implementation milestone is secure outbound pairing and session grants in the native companion. Do not enable power, screen, or input actions until that channel and its local consent/revoke controls are implemented and tested.
+Do not treat the diagnostics path as verified until the Windows host test passes. Do not enable power, screen, or input actions until the network channel and its local consent/revoke controls are implemented and tested.
