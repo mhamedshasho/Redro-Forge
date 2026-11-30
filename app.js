@@ -901,7 +901,7 @@ function desktopConfig() {
 }
 
 function saveDesktopConfig() {
-  try { localStorage.setItem(DESKTOP_CONFIG_KEY, JSON.stringify(desktopConfig())); } catch {}
+  try { sessionStorage.setItem(DESKTOP_CONFIG_KEY, JSON.stringify(desktopConfig())); } catch {}
 }
 
 async function desktopLocalRequest(config, route, options = {}) {
@@ -1012,7 +1012,7 @@ function disconnectDesktop() {
 $("connectDesktop").addEventListener("click", connectDesktop);
 $("disconnectDesktop").addEventListener("click", disconnectDesktop);
 try {
-  const savedDesktopConfig = JSON.parse(localStorage.getItem(DESKTOP_CONFIG_KEY) || "null");
+  const savedDesktopConfig = JSON.parse(sessionStorage.getItem(DESKTOP_CONFIG_KEY) || "null");
   if (savedDesktopConfig) {
     $("desktopUrl").value = typeof savedDesktopConfig.url === "string" ? savedDesktopConfig.url : "http://127.0.0.1:4317";
     $("desktopToken").value = typeof savedDesktopConfig.token === "string" ? savedDesktopConfig.token : "";
