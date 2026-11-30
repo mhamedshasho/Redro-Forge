@@ -208,7 +208,9 @@ function send(res, status, data, headers = {}) {
 
 function cors(req, res) {
   const origin = req.headers.origin;
-  if (!origin || !allowedOrigins.size || allowedOrigins.has(origin)) res.setHeader("Access-Control-Allow-Origin", origin || "*");
+  if (!origin) return true;
+  if (!allowedOrigins.has(origin)) return false;
+  res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -589,7 +591,8 @@ async function serveApp(res, pathname) {
 }
 
 const server = http.createServer(async (req, res) => {
-  cors(req, res);
+  const originAllowed = cors(req, res);
+  if (!originAllowed) return send(res, 403, { error: "Origin not allowed. Configure FORGE_ALLOWED_ORIGINS for the deployed frontend." });
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://localhost:" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
