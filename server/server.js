@@ -6,6 +6,7 @@ import { readFile, writeFile, readdir, stat, access } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { modelCandidates, isRetryableModelError } from "./model-router.js";
+import { getCachedResponse, setCachedResponse, sendLangfuseTrace, tokenBudgetForTask } from "./ai-efficiency.js";
 
 const execFileAsync = promisify(execFile);
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
@@ -16,7 +17,7 @@ const port = Number(env.PORT || env.FORGE_PORT || 3000);
 const requestTimeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 60000), 10000), 120000);
 const maxRequestsPerMinute = Math.min(Math.max(Number(env.FORGE_MAX_REQUESTS_PER_MINUTE || 30), 1), 120);
 const requestLog = new Map();
-const platformApiUrl = (env.MANUS_API_URL || env.BUILT_IN_FORGE_API_URL || "").replace(/\/$/, "");
+const platformApiUrl = (env.FORGE_LLM_BASE_URL || env.MANUS_API_URL || env.BUILT_IN_FORGE_API_URL || "").replace(/\/$/, "");
 const platformApiKey = env.MANUS_API_KEY || env.BUILT_IN_FORGE_API_KEY || "";
 const allowedOrigins = new Set((env.FORGE_ALLOWED_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean));
 const ignoredDirectories = new Set([".git", "node_modules", ".cache", "dist", "coverage"]);
@@ -508,16 +509,20 @@ function safeHistory(history) {
   return history.slice(-10).filter((message) => ["user", "assistant"].includes(message?.role) && typeof message.content === "string").map((message) => ({ role: message.role, content: message.content.slice(0, 12000) }));
 }
 
-async function callLlm(messages, tools = toolDefinitions, models = []) {
+async function callLlm(messages, tools = toolDefinitions, models = [], task = "default") {
   if (!platformApiUrl || !platformApiKey) throw Object.assign(new Error("خدمة الذكاء المُدارة غير متاحة في بيئة الخادم الحالية"), { status: 503, code: "MANAGED_LLM_UNAVAILABLE" });
   const candidates = models.length ? models : [""];
   let lastError;
   for (let index = 0; index < candidates.length; index++) {
     const model = candidates[index];
+    const cacheTtlMs = Math.min(Math.max(Number(env.FORGE_RESPONSE_CACHE_TTL_MS || 120000), 0), 600000);
+    const cached = cacheTtlMs > 0 ? getCachedResponse(messages, model, cacheTtlMs) : null;
+    if (cached) { void sendLangfuseTrace({ name: task, model, latencyMs: 0, status: "cached", cacheHit: true }); return cached; }
+    const startedAt = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
     try {
-      const payload = { messages, tools, tool_choice: "auto", temperature: 0.2 };
+      const payload = { messages, tools, tool_choice: "auto", temperature: 0.2, max_tokens: tokenBudgetForTask(task) };
       if (model) payload.model = model;
       const response = await fetch(platformApiUrl + "/v1/chat/completions", {
         method: "POST",
@@ -532,6 +537,8 @@ async function callLlm(messages, tools = toolDefinitions, models = []) {
       }
       const choice = data.choices?.[0];
       if (!choice?.message) throw new Error("لم تصل رسالة صالحة من نموذج الذكاء الاصطناعي");
+      void sendLangfuseTrace({ name: task, model: data.model || model, latencyMs: Date.now() - startedAt, status: "success", usage: data.usage ? { input: data.usage.prompt_tokens, output: data.usage.completion_tokens, total: data.usage.total_tokens } : undefined });
+      if (cacheTtlMs > 0 && !choice.message.tool_calls?.length) setCachedResponse(messages, model, choice.message, cacheTtlMs);
       return choice.message;
     } catch (error) {
       lastError = error;
@@ -554,7 +561,7 @@ async function runAgent(prompt, history, desktopSessionId) {
   const routing = modelCandidates(prompt);
   let toolCalls = 0;
   for (let round = 0; round < maxToolRounds; round++) {
-    const assistant = await callLlm(messages, activeTools, routing.models);
+    const assistant = await callLlm(messages, activeTools, routing.models, routing.task);
     const calls = Array.isArray(assistant.tool_calls) ? assistant.tool_calls : [];
     messages.push({ role: "assistant", content: assistant.content || null, ...(calls.length ? { tool_calls: calls } : {}) });
     if (!calls.length) {
@@ -613,7 +620,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://localhost:" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
-  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, pdf: true });
+  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
   if (url.pathname === "/api/desktop/session" && req.method === "POST") {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات إنشاء جلسات كثيرة. انتظر قليلاً." });
     if (desktopSessions.size >= 100) return send(res, 503, { ok: false, error: "وصل الخادم إلى الحد المؤقت لجلسات اللابتوب." });
