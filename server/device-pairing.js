@@ -58,20 +58,24 @@ export function claimDevicePairing(code) {
   const pair = [...pendingPairs.values()].find((item) => !item.claimed && safeEqual(item.codeHash, codeHash));
   if (!pair) throw Object.assign(new Error("Pairing code is invalid, expired, or already used"), { status: 404 });
   const deviceId = randomUUID();
-  const deviceToken = makeToken();
+  const pcToken = makeToken();
+  const phoneToken = makeToken();
   pair.claimed = true;
   pair.deviceId = deviceId;
-  pair.issuedToken = deviceToken;
+  pair.issuedPcToken = pcToken;
   pair.claimedAt = Date.now();
   devices.set(deviceId, {
     deviceId,
     deviceName: pair.deviceName,
-    tokenHash: digest(deviceToken).toString("hex"),
+    tokens: {
+      pc: digest(pcToken).toString("hex"),
+      phone: digest(phoneToken).toString("hex")
+    },
     createdAt: Date.now(),
     expiresAt: Date.now() + DEVICE_TTL_MS,
     revokedAt: null
   });
-  return { ok: true, deviceId, deviceName: pair.deviceName, deviceToken, expiresInSeconds: DEVICE_TTL_MS / 1000 };
+  return { ok: true, deviceId, deviceName: pair.deviceName, phoneToken, expiresInSeconds: DEVICE_TTL_MS / 1000 };
 }
 
 export function getPairingStatus(pairingId, pollSecret) {
@@ -82,18 +86,20 @@ export function getPairingStatus(pairingId, pollSecret) {
   if (!pair.claimed) return { ok: true, status: "pending", expiresAt: new Date(pair.expiresAt).toISOString() };
   const device = devices.get(pair.deviceId);
   if (!device) throw Object.assign(new Error("Paired device is no longer available"), { status: 410 });
-  const token = pair.issuedToken;
-  if (!token) throw Object.assign(new Error("Pairing token was already delivered; restart pairing if the PC did not save it"), { status: 410 });
-  pair.issuedToken = null;
-  return { ok: true, status: "paired", deviceId: pair.deviceId, deviceToken: token };
+  const token = pair.issuedPcToken;
+  if (!token) throw Object.assign(new Error("PC credential was already delivered; restart pairing if the PC did not save it"), { status: 410 });
+  pair.issuedPcToken = null;
+  return { ok: true, status: "paired", deviceId: pair.deviceId, deviceToken: token, role: "pc" };
 }
 
 export function verifyDeviceToken(token) {
   cleanup();
   if (typeof token !== "string" || token.length < 40 || token.length > 256) return null;
   for (const device of devices.values()) {
-    if (safeEqual(device.tokenHash, digest(token).toString("hex")))
-      return { deviceId: device.deviceId, deviceName: device.deviceName, expiresAt: device.expiresAt };
+    for (const [role, tokenHash] of Object.entries(device.tokens)) {
+      if (safeEqual(tokenHash, digest(token).toString("hex")))
+        return { deviceId: device.deviceId, deviceName: device.deviceName, role, expiresAt: device.expiresAt };
+    }
   }
   return null;
 }
