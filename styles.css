@@ -40,3 +40,38 @@
 
 .desktop-diagnostics{margin:14px 0 0;padding:14px;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;text-align:left}
 .desktop-diagnostics[hidden]{display:none}
+
+
+/* Chat and voice interaction refinement */
+.chat-message{position:relative;padding:17px 18px;box-shadow:0 8px 26px #0002;transition:border-color .18s,transform .18s}
+.chat-message:hover{border-color:#48434a}
+.chat-message.user{border-right:3px solid #a93b44}
+.chat-message.assistant{border-right:3px solid #4d5550}
+.chat-message-heading{display:flex;align-items:center;gap:8px;font-size:10px}
+.chat-message.assistant .chat-message-heading{color:#a7d4b0}
+.chat-message-body{font-size:13px;line-height:2;user-select:text}
+.chat-message-actions{display:flex;align-items:center;gap:7px;margin-top:13px;padding-top:10px;border-top:1px solid #2b2b30}
+.message-action{border:1px solid #393940;background:#222226;color:#c9c6cc;border-radius:8px;padding:7px 11px;font:inherit;font-size:10px;cursor:pointer;transition:.18s}
+.message-action:hover{border-color:#a63a43;background:#2c1c20;color:#fff}
+.composer{border-color:#45434a;background:linear-gradient(145deg,#1d1d21,#171719)}
+.composer:focus-within{border-color:#b8424b;box-shadow:0 0 0 3px #ed303b18,0 16px 48px #0007}
+.composer textarea{min-height:68px;font-size:14px}
+.composer-controls{gap:8px}
+.voice-btn{width:38px;height:38px;border-radius:11px;font-size:16px;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.voice-btn:hover{transform:translateY(-1px);border-color:#8e4148;background:#302126}
+.voice-btn.voice-active{background:#482027;border-color:#e34c58;color:#fff;box-shadow:0 0 0 3px #ed303b18}
+.voice-btn.voice-stop{font-size:13px}
+.send-btn{width:40px;height:40px;border-radius:11px;font-size:24px;cursor:pointer;box-shadow:0 5px 16px #ed303b35}
+.composer-note{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;font-size:10px}
+#voiceStatus{color:#a7a3ad}
+#voiceStatus:not(:empty){padding:2px 7px;border-radius:20px;background:#242226}
+#voiceStatus[aria-live]{transition:color .2s}
+button:focus-visible,.message-action:focus-visible{outline:2px solid #ff737b;outline-offset:3px}
+@media(max-width:560px){
+  .chat-message{padding:14px}
+  .chat-message-body{font-size:12px}
+  .composer textarea{min-height:62px;font-size:13px}
+  .voice-btn{width:36px;height:36px}
+  .send-btn{width:38px;height:38px}
+  .composer-note{font-size:9px}
+}
