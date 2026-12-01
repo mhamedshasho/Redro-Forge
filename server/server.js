@@ -621,7 +621,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://localhost:" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
-  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
+  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, devicePairing: getPairingStats(), pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
   if (url.pathname === "/api/device/pair/start" && req.method === "POST") {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات اقتران كثيرة. انتظر قليلاً." });
     try {
