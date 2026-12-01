@@ -143,4 +143,23 @@ public sealed class MainForm : Form
         Controls.AddRange([header, subtitle, panel, _storageStatus, openStorageButton, _stopButton, footer]);
         Shown += async (_, _) => await RefreshStorageStatusAsync();
     }
+
+    private async Task RefreshStorageStatusAsync()
+    {
+        try
+        {
+            var data = await _workspaceStore.LoadAsync<JsonElement>();
+            var backups = _workspaceStore.ListBackups().Count;
+            _storageStatus.Text = data.HasValue
+                ? $"التخزين المحلي: جاهز · توجد بيانات محفوظة · النسخ الاحتياطية: {backups}"
+                : $"التخزين المحلي: جاهز · لم تُحفظ بيانات بعد · النسخ الاحتياطية: {backups}";
+            _storageStatus.ForeColor = Color.FromArgb(120, 205, 145);
+        }
+        catch (Exception ex)
+        {
+            _storageStatus.Text = "التخزين المحلي: تعذّر قراءة البيانات";
+            _storageStatus.ForeColor = Color.FromArgb(255, 135, 120);
+            _details.Text = "تعذّر فحص مساحة العمل المحلية: " + ex.Message;
+        }
+    }
 }
