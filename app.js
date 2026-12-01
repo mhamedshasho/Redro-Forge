@@ -553,7 +553,6 @@ async function submitPrompt(promptOverride = null, resumed = false) {
     chatHistory.push({ role: "user", content: value }, { role: "assistant", content: data.answer });
     chatHistory = chatHistory.slice(-10);
     addChatMessage("assistant", data.answer, data.operations);
-    speakAnswer(data.answer);
   } catch (error) {
     pending.remove();
     const reason = error?.name === "AbortError" ? "انتهت مهلة الاتصال بالخادم." : (error.message || "تعذّر الوصول إلى الخادم.");
