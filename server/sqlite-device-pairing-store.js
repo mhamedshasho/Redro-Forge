@@ -122,8 +122,8 @@ export function createSqlitePairingStore({ databasePath, encryptionKey: keyValue
       return { pairingId, code, pollSecret, expiresInSeconds: PAIR_TTL_MS / 1000 };
     },
     claim(codeValue) {
-      const normalized = String(codeValue || "").replace(/\\D/g, "");
-      if (!/^\\d{8}$/.test(normalized)) throw Object.assign(new Error("Enter the 8-digit pairing code"), { status: 400 });
+      const normalized = String(codeValue || "").replace(/\D/g, "");
+      if (!/^\d{8}$/.test(normalized)) throw Object.assign(new Error("Enter the 8-digit pairing code"), { status: 400 });
       const now = clock();
       const deviceId = randomUUID();
       const phoneToken = makeToken();
