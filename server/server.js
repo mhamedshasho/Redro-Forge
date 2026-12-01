@@ -643,7 +643,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === "/api/device/pair/status" && req.method === "GET") {
     try {
-      return send(res, 200, getPairingStatus(url.searchParams.get("pairingId"), url.searchParams.get("pollSecret")));
+      return send(res, 200, getPairingStatus(url.searchParams.get("pairingId"), (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : ""));
     } catch (error) {
       return send(res, error.status || 404, { ok: false, error: String(error.message || "تعذر قراءة حالة الاقتران") });
     }
