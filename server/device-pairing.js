@@ -6,6 +6,10 @@ const PAIR_TTL_MS = 3 * 60 * 1000;
 const DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_PENDING = 500;
 
+export function isDevicePairingEnabled(environment = process.env.NODE_ENV) {
+  return environment !== "production";
+}
+
 function digest(value) {
   return createHash("sha256").update(String(value)).digest();
 }
