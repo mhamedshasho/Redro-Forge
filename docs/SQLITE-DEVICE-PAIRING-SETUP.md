@@ -33,6 +33,16 @@ Do not put the encryption key in the browser, repository, Windows installer, or 
 - Production pairing stays disabled unless the encryption key is configured and the SQLite store initializes successfully.
 - Without the key in development, the existing in-memory store is used for local testing only; it is not durable across restarts.
 
+## Docker deployment
+
+The repository includes a Dockerfile and `docker-compose.yml`. On a VPS with Docker Engine and the Compose plugin:
+
+1. Generate a dedicated key with `openssl rand -hex 32`.
+2. Export it in the server shell as `FORGE_PAIRING_ENCRYPTION_KEY`; set `FORGE_ALLOWED_ORIGINS` to the exact HTTPS origin(s) of the Forge frontend.
+3. Run `docker compose up -d --build` from the repository root.
+4. The container stores its SQLite database in the named `forge-data` volume and binds port 3000 to `127.0.0.1` only. Put an HTTPS reverse proxy in front of it; do not expose the plain HTTP port publicly.
+5. Check `https://your-api-domain/api/health` through the HTTPS proxy. It must report `devicePairing.enabled: true` and `devicePairing.storage: "sqlite"`.
+
 ## Deployment checklist
 
 1. Deploy the Node server to a persistent host with Node.js 22.13+.
