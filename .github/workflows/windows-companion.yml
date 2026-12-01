@@ -24,4 +24,5 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - run: dotnet test .\companion\RedroForge.Companion.Tests\RedroForge.Companion.Tests.csproj --configuration Release
       - run: dotnet build .\companion\RedroForge.Companion\RedroForge.Companion.csproj --configuration Release
