@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "server/device-pairing.js"
+      - "server/server.js"
       - "server/device-pairing.test.js"
       - ".github/workflows/device-pairing-tests.yml"
   pull_request:
