@@ -401,6 +401,7 @@ function addChatMessage(role, text, operations = []) {
     article.append(trace);
   }
   output.append(article);
+  if (role !== "user" && voiceOutputEnabled) speakAnswer(text);
   article.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
