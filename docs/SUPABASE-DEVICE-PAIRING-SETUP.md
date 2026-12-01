@@ -7,8 +7,8 @@ This migration prepares a dedicated persistent store for REDRO FORGE device pair
 - Migration file: `supabase/migrations/202612010001_forge_device_pairing.sql`
 - The migration has been committed to GitHub only. It has **not** been applied to any Supabase project.
 - No Supabase project has been created or selected for Forge.
-- The current Node pairing routes still use the in-memory development module. The SQL RPCs are not yet wired into the HTTP routes.
-- Production pairing remains disabled. Do not change the production guard until the adapter, encryption, integration tests, and deployment secrets are in place.
+- The Node HTTP pairing routes now select the Supabase adapter when all three server environment variables are present; development falls back to process memory.
+- Production pairing remains disabled until all three variables are configured. The migration still must be applied to a dedicated Supabase project before the routes can work.
 
 ## Security model
 
@@ -28,10 +28,6 @@ The RPC functions are restricted to `service_role`; anonymous and authenticated 
 
 1. Create or select a dedicated Supabase project for REDRO FORGE; do not reuse Aleppo Center Cash or Redro Barber.
 2. Apply the migration and inspect the resulting functions and grants.
-3. Implement and test the server-only Supabase RPC adapter, including AES-256-GCM encryption/decryption.
-4. Add shared, atomic rate limiting and cleanup for expired records.
-5. Test concurrent claims, concurrent polling, restart recovery, credential delivery exactly once, and revocation.
-6. Configure server-only environment variables and verify the production health check reports persistent storage.
-7. Only then enable production pairing.
+3. Configure these server-only variables on the managed Node server:\n   - `FORGE_SUPABASE_URL`: the project HTTPS URL.\n   - `FORGE_SUPABASE_SERVICE_ROLE_KEY`: the project service-role key; never expose it to the browser or installer.\n   - `FORGE_PAIRING_ENCRYPTION_KEY`: a dedicated 32-byte key encoded as 64 hexadecimal characters or Base64.\n4. Deploy the server and verify `/api/health` reports `devicePairing.enabled: true` and `devicePairing.storage: \\"supabase\\"`.\n5. Add shared, atomic rate limiting and cleanup for expired records before broad production use.\n6. Test concurrent claims, concurrent polling, restart recovery, credential delivery exactly once, and revocation against the real project.\n7. Only enable production pairing after the migration, environment, and live integration checks are complete.
 
-The migration alone does not make pairing production-ready.
+The adapter has automated tests using a mocked Supabase RPC transport; these do not prove the SQL migration or live Supabase project works. The migration has not been applied, and concurrent/live database tests remain outstanding. The migration alone does not make pairing production-ready.
