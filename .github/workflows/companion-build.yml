@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "companion/RedroForge.Companion/**"
+      - ".github/installer/**"
       - ".github/workflows/companion-build.yml"
 
 permissions:
@@ -28,10 +29,25 @@ jobs:
       - name: Build
         run: dotnet publish companion/RedroForge.Companion/RedroForge.Companion.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/RedroForge-Companion-win-x64
 
-      - name: Upload Windows build
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Create per-user installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ".github/installer/RedroForge.iss"'
+        shell: pwsh
+
+      - name: Upload Windows portable build
         uses: actions/upload-artifact@v4
         with:
           name: RedroForge-Companion-win-x64
           path: artifacts/RedroForge-Companion-win-x64/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: RedroForge-Setup-win-x64
+          path: artifacts/RedroForge-Setup-win-x64.exe
           if-no-files-found: error
           retention-days: 14
