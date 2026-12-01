@@ -40,7 +40,7 @@ The Companion now includes a local workspace persistence primitive at Storage/Lo
 - Writes use a temporary file followed by atomic replacement.
 - Restore validates the Redro Forge backup format/version before replacing the current workspace file.
 
-This is a storage foundation only. It is not yet wired to chat history, projects, task checkpoints, app settings or the browser PWA. It does not currently encrypt workspace JSON; credentials and tokens must be stored separately using DPAPI or Windows Credential Manager before production use. Restore and crash-recovery tests are still required.
+The Companion UI now reads the local workspace store at startup, displays the backup count, and provides a button to open the data directory. Restoring a backup first creates a safety copy of the current workspace, validates the backup envelope and data field, then replaces the active file through a temporary file. This is still not wired to browser chat history, projects, task checkpoints, app settings or the PWA. Workspace JSON is not encrypted; credentials and tokens must remain separately protected with DPAPI or Windows Credential Manager. Automated restore and crash-recovery tests are still required.
 
 
 ## Secure outbound control channel foundation
