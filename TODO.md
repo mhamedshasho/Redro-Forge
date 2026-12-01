@@ -1,5 +1,18 @@
 # REDRO FORGE — Implementation Status
 
+## Android native client foundation
+
+- [x] Add a native Android application module and automated APK build workflow.
+- [x] Add CameraX + ML Kit QR scanning.
+- [x] Validate protocol version, HTTPS endpoint, private IPv4 address, SHA-256 certificate fingerprint, short-lived challenge, and expiry.
+- [ ] Connect scanner to the Windows TLS pairing endpoint after the host certificate and QR issuer are implemented.
+- [ ] Implement pinned TLS verification and authenticated challenge redemption; never add a trust-all certificate handler.
+- [ ] Store the resulting device credential with Android Keystore.
+- [ ] Add session approval, capability display, and disconnect/revoke UI before any screen or input feature.
+- [ ] Verify on a physical Android device and Windows PC on the same Wi-Fi.
+
+**Current Android limitation:** the app currently scans and validates the agreed QR payload shape only. It does not pair, send credentials, view the PC screen, or control input. The QR validator is not a substitute for certificate pinning or an authenticated TLS session.
+
 ## Implemented
 
 - Managed AI agent with server-side model credentials.
