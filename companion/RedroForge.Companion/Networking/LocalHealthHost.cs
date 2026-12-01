@@ -108,12 +108,12 @@ public sealed class LocalHealthHost : IAsyncDisposable
         {
             var count = await stream.ReadAsync(one, cancellationToken);
             if (count == 0) return;
-            if (one[0] == (byte)'\\n')
+            if (one[0] == (byte)'\n')
             {
                 lineEnded = true;
                 break;
             }
-            if (one[0] != (byte)'\\r') requestLine.Append((char)one[0]);
+            if (one[0] != (byte)'\r') requestLine.Append((char)one[0]);
         }
 
         var parts = requestLine.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -125,7 +125,7 @@ public sealed class LocalHealthHost : IAsyncDisposable
             : JsonSerializer.Serialize(new { ok = false, error = "not_found" });
         var bodyBytes = Encoding.UTF8.GetBytes(body);
         var status = ok ? "200 OK" : "404 Not Found";
-        var header = Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\\r\\nContent-Type: application/json; charset=utf-8\\r\\nContent-Length: {bodyBytes.Length}\\r\\nCache-Control: no-store\\r\\nConnection: close\\r\\n\\r\\n");
+        var header = Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {bodyBytes.Length}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
         await stream.WriteAsync(header, cancellationToken);
         await stream.WriteAsync(bodyBytes, cancellationToken);
         await stream.FlushAsync(cancellationToken);
