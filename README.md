@@ -139,6 +139,10 @@ Copyright (c) 2026 Muhammad Shasho. All rights reserved.
 See [LICENSE](./LICENSE).
 
 
+## Local-first connection plan
+
+The active development target is same-Wi-Fi local operation without a VPS or public relay. The current pairing API is still cloud-oriented; local LAN pairing, screen streaming, and remote input are not implemented yet. See [Local-first implementation plan](./docs/LOCAL-FIRST-IMPLEMENTATION.md) for the security requirements and delivery phases.
+
 ## Device pairing API foundation
 
 The managed server exposes a one-time PC-to-phone pairing flow backed by a self-hosted SQLite database in production:
