@@ -61,6 +61,7 @@ export function claimDevicePairing(code) {
   const deviceToken = makeToken();
   pair.claimed = true;
   pair.deviceId = deviceId;
+  pair.issuedToken = deviceToken;
   pair.claimedAt = Date.now();
   devices.set(deviceId, {
     deviceId,
@@ -81,15 +82,10 @@ export function getPairingStatus(pairingId, pollSecret) {
   if (!pair.claimed) return { ok: true, status: "pending", expiresAt: new Date(pair.expiresAt).toISOString() };
   const device = devices.get(pair.deviceId);
   if (!device) throw Object.assign(new Error("Paired device is no longer available"), { status: 410 });
-  const deviceToken = pair.deviceToken || null;
-  if (!deviceToken) {
-    const token = pair.issuedToken;
-    if (!token) throw Object.assign(new Error("Pairing token is unavailable; restart pairing"), { status: 410 });
-    pair.issuedToken = null;
-    pair.deviceToken = null;
-    return { ok: true, status: "paired", deviceId: pair.deviceId, deviceToken: token };
-  }
-  return { ok: true, status: "paired", deviceId: pair.deviceId, deviceToken };
+  const token = pair.issuedToken;
+  if (!token) throw Object.assign(new Error("Pairing token was already delivered; restart pairing if the PC did not save it"), { status: 410 });
+  pair.issuedToken = null;
+  return { ok: true, status: "paired", deviceId: pair.deviceId, deviceToken: token };
 }
 
 export function verifyDeviceToken(token) {
