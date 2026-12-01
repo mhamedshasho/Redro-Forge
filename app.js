@@ -460,12 +460,15 @@ async function checkAgent() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "تعذّر الوصول إلى الخادم");
     agentReady = data.agentReady === true;
+    const pairingMessage = data.devicePairing?.enabled === true
+      ? "اقتران الأجهزة متاح في بيئة التطوير فقط."
+      : "ربط الهاتف بالكمبيوتر غير مفعّل بعد؛ ننتظر إعداد مخزن دائم وآمن للأجهزة.";
     if (agentReady) {
       setAiStatus(true, "MANAGED AGENT READY");
-      setServiceCard("online", "الوكيل المُدار جاهز", "الاتصال يعمل عبر HTTPS من نفس الموقع. لا يوجد إعداد أو مفتاح مطلوب منك.");
+      setServiceCard("online", "الوكيل المُدار جاهز", "الاتصال يعمل عبر HTTPS من نفس الموقع. " + pairingMessage);
     } else {
       setAiStatus(false, "LOCAL PLANNER READY");
-      setServiceCard("offline", "المخطط المحلي متاح", "الخادم متصل لكنه لا يملك خدمة الذكاء الآن؛ سأقول ذلك بوضوح وأبقي التخطيط المحلي متاحاً.");
+      setServiceCard("offline", "المخطط المحلي متاح", "الخادم متصل لكنه لا يملك خدمة الذكاء الآن؛ " + pairingMessage);
     }
     return data;
   } catch (error) {
