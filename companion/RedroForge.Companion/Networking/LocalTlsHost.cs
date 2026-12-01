@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Net.Security;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -100,7 +101,7 @@ public sealed class LocalTlsHost : IAsyncDisposable
                 break;
             }
 
-            _ = HandleClientSafelyAsync(client, cancellationToken);
+            await HandleClientSafelyAsync(client, cancellationToken);
         }
     }
 
