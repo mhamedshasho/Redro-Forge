@@ -1,0 +1,36 @@
+name: Frontend Checks
+
+on:
+  push:
+    paths:
+      - "app.js"
+      - "index.html"
+      - "styles.css"
+      - ".github/workflows/frontend-checks.yml"
+  pull_request:
+    paths:
+      - "app.js"
+      - "index.html"
+      - "styles.css"
+      - ".github/workflows/frontend-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: node --check app.js
+      - name: Verify essential voice and chat controls
+        run: |
+          grep -q 'id="voiceStatus"' index.html
+          grep -q 'function toggleVoiceInput' app.js
+          grep -q 'function speakAnswer' app.js
+          grep -q 'chat-message-actions' app.js
