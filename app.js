@@ -133,8 +133,21 @@ async function importProjects(file) {
       renderProjects();
       return;
     }
+    if (Array.isArray(parsed.chatMessages)) {
+      const importedChats = parsed.chatMessages
+        .filter((item) => item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string")
+        .slice(-CHAT_TRANSCRIPT_LIMIT)
+        .map((item) => ({ role: item.role, text: item.text.slice(0, 12000), createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString() }));
+      if (importedChats.length) {
+        chatTranscript = [...chatTranscript, ...importedChats].slice(-CHAT_TRANSCRIPT_LIMIT);
+        saveChatTranscript();
+        $("chatOutput").innerHTML = "";
+        chatTranscript.forEach((message) => addChatMessage(message.role, message.text, [], { persist: false }));
+        chatHistory = chatTranscript.slice(-10).map((message) => ({ role: message.role, content: message.text }));
+      }
+    }
     renderProjects();
-    notify("تم استيراد " + valid.length + " مشروع");
+    notify("تم استيراد " + valid.length + " مشروع وسجل المحادثة إن وُجد");
   } catch {
     notify("ملف النسخة الاحتياطية غير صالح أو تالف");
   } finally {
