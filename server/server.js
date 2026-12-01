@@ -8,12 +8,22 @@ import { promisify } from "node:util";
 import { modelCandidates, isRetryableModelError } from "./model-router.js";
 import { getCachedResponse, setCachedResponse, sendLangfuseTrace, tokenBudgetForTask } from "./ai-efficiency.js";
 import { startDevicePairing, claimDevicePairing, getPairingStatus, verifyDeviceToken, revokeDeviceToken, getPairingStats, isDevicePairingEnabled } from "./device-pairing.js";
+import { createSupabasePairingStore } from "./supabase-device-pairing-store.js";
 
 const execFileAsync = promisify(execFile);
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(serverDir, "..");
 const env = process.env;
-const devicePairingEnabled = isDevicePairingEnabled(env.NODE_ENV);
+let supabasePairingStore = null;
+try {
+  if (env.FORGE_SUPABASE_URL && env.FORGE_SUPABASE_SERVICE_ROLE_KEY && env.FORGE_PAIRING_ENCRYPTION_KEY) {
+    supabasePairingStore = createSupabasePairingStore({ url: env.FORGE_SUPABASE_URL, serviceRoleKey: env.FORGE_SUPABASE_SERVICE_ROLE_KEY, encryptionKey: env.FORGE_PAIRING_ENCRYPTION_KEY });
+  }
+} catch (error) {
+  console.error("Forge persistent pairing configuration rejected:", error.message);
+}
+const devicePairingEnabled = env.NODE_ENV === "production" ? Boolean(supabasePairingStore) : true;
+const pairingStorage = supabasePairingStore ? "supabase" : "process-memory";
 const host = env.HOST || "0.0.0.0";
 const port = Number(env.PORT || env.FORGE_PORT || 3000);
 const requestTimeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 60000), 10000), 120000);
@@ -622,13 +632,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://localhost:" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
-  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, devicePairing: { enabled: devicePairingEnabled, storage: getPairingStats().storage, environment: env.NODE_ENV || "development", reason: devicePairingEnabled ? null : "persistent-storage-required" }, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
+  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, devicePairing: { enabled: devicePairingEnabled, storage: pairingStorage, environment: env.NODE_ENV || "development", reason: devicePairingEnabled ? null : "persistent-storage-required" }, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
   if (url.pathname.startsWith("/api/device/") && !devicePairingEnabled) return send(res, 503, { ok: false, error: "اقتران الأجهزة معطّل على الخادم الإنتاجي حتى إعداد مخزن دائم وآمن للرموز." });
   if (url.pathname === "/api/device/pair/start" && req.method === "POST") {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات اقتران كثيرة. انتظر قليلاً." });
     try {
       const body = await readJson(req);
-      const pairing = startDevicePairing(body.deviceName);
+      const pairing = supabasePairingStore ? await supabasePairingStore.start(body.deviceName) : startDevicePairing(body.deviceName);
       return send(res, 201, { ok: true, ...pairing });
     } catch (error) {
       return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر بدء الاقتران") });
@@ -638,14 +648,14 @@ const server = http.createServer(async (req, res) => {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "محاولات اقتران كثيرة. انتظر قليلاً." });
     try {
       const body = await readJson(req);
-      return send(res, 200, claimDevicePairing(body.code));
+      return send(res, 200, supabasePairingStore ? await supabasePairingStore.claim(body.code) : claimDevicePairing(body.code));
     } catch (error) {
       return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر إكمال الاقتران") });
     }
   }
   if (url.pathname === "/api/device/pair/status" && req.method === "GET") {
     try {
-      return send(res, 200, getPairingStatus(url.searchParams.get("pairingId"), (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : ""));
+      return send(res, 200, supabasePairingStore ? await supabasePairingStore.status(url.searchParams.get("pairingId"), (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "") : getPairingStatus(url.searchParams.get("pairingId"), (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : ""));
     } catch (error) {
       return send(res, error.status || 404, { ok: false, error: String(error.message || "تعذر قراءة حالة الاقتران") });
     }
@@ -653,14 +663,14 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/device/revoke" && req.method === "POST") {
     const suppliedToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
     try {
-      return send(res, 200, revokeDeviceToken(suppliedToken));
+      return send(res, 200, supabasePairingStore ? await supabasePairingStore.revoke(suppliedToken) : revokeDeviceToken(suppliedToken));
     } catch (error) {
       return send(res, error.status || 401, { ok: false, error: String(error.message || "تعذر إلغاء الاقتران") });
     }
   }
   if (url.pathname === "/api/device/status" && req.method === "GET") {
     const suppliedToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
-    const device = verifyDeviceToken(suppliedToken);
+    const device = supabasePairingStore ? await supabasePairingStore.verify(suppliedToken) : verifyDeviceToken(suppliedToken);
     if (!device) return send(res, 401, { ok: false, error: "Device token is invalid or expired" });
     return send(res, 200, { ok: true, device });
   }
