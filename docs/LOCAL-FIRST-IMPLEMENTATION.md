@@ -46,12 +46,14 @@ For the first secure local-control release, evaluate a native Android client (or
 ## Delivery sequence
 
 ### Phase L1 — Local host foundation
-- [ ] Add a Windows Companion local-host start/stop control.
-- [ ] Detect private network interfaces and display the selected LAN address.
-- [ ] Bind only to the selected private interface; reject loopback-only, public, and untrusted interface selections.
-- [ ] Add a clear Windows Firewall prompt only if a narrowly scoped private-network rule is required; never disable the firewall.
-- [ ] Add health/status endpoint with no secrets or personal system inventory.
+- [x] Add a Windows Companion local-host start/stop control.
+- [x] Detect active private IPv4 interfaces and display selectable LAN addresses.
+- [x] Bind the diagnostic listener only to the selected RFC1918 IPv4 address; reject loopback and public addresses.
+- [x] Add a minimal GET /health endpoint that returns service state only and no secrets or system inventory.
 - [ ] Add automated tests for bind address, stop behavior, malformed requests, and unauthorized access.
+- [ ] Decide whether a narrowly scoped Windows Firewall rule is needed after testing on a real private Wi-Fi network; never disable the firewall.
+
+**Current limitation:** this first listener is an unauthenticated, HTTP health-check endpoint only. It is not a pairing endpoint and must never carry tokens, personal data, screen content, or control messages. It is a local-host foundation test, not the secure phone connection.
 
 ### Phase L2 — Secure local pairing
 - [ ] Choose and implement a TLS approach compatible with the selected phone client.
