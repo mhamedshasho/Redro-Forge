@@ -20,7 +20,7 @@ REDRO FORGE يحوّل الطلبات الطبيعية إلى عمل برمجي 
 - **REDRO FORGE Desktop Agent:** خدمة Node.js اختيارية على اللابتوب.
 - **Browser Relay (الحالي):** جسر يمرر طلبات أدوات الوكيل من الخادم المُدار إلى المتصفح ثم إلى Desktop Agent المحلي؛ يتطلب بقاء متصفح Forge مفتوحاً على الكمبيوتر، لذلك لا يحقق الوصول من خارج المنزل وحده.
 - **Windows diagnostics:** فحص قراءة فقط لمعلومات Windows 10/11 والأجهزة من واجهة Forge. عند طلب المساعد للتقرير تظهر موافقة منفصلة قبل إرساله إلى خدمة الذكاء الاصطناعي، مع استبعاد اسم الكمبيوتر وتسميات الأقراص وأسماء محولات الشبكة.
-- **Windows Companion foundation:** تطبيق .NET 8 ظاهر للمستخدم، يعمل بصلاحيات المستخدم العادي. لا يملك بعد قناة اتصال صادر دائمة إلى الخادم.
+- **Windows Companion foundation:** تطبيق .NET 8 ظاهر للمستخدم، يعمل بصلاحيات المستخدم العادي. قناة الاتصال الصادر وربطها بتدفق الاقتران لا تزال قيد التنفيذ.
 - **Local-first storage foundation:** أضيف مخزن Windows محلي ونسخ احتياطية دورية كأساس؛ لم يتم ربط سجل المحادثات والمشاريع والمهام به بعد.
 
 ## البنية
@@ -74,7 +74,7 @@ dotnet build .\\companion\\RedroForge.Companion\\RedroForge.Companion.csproj
 
 ## تشغيل الخادم المُدار
 
-يتطلب Node.js 20.6 أو أحدث:
+يتطلب Node.js 22.13 أو أحدث عند تفعيل مخزن SQLite (`node:sqlite`):
 
 ```bash
 node server/server.js
@@ -141,7 +141,7 @@ See [LICENSE](./LICENSE).
 
 ## Device pairing API foundation
 
-The managed server now exposes a one-time PC-to-phone pairing flow:
+The managed server exposes a one-time PC-to-phone pairing flow backed by a self-hosted SQLite database in production:
 
 - `POST /api/device/pair/start` creates a short-lived eight-digit code and a separate polling secret for the PC.
 - `POST /api/device/pair/claim` redeems the code once and returns a phone-only token.
@@ -151,6 +151,8 @@ The managed server now exposes a one-time PC-to-phone pairing flow:
 
 Pairing codes expire after three minutes; device tokens expire after 30 days. Pairing attempts are subject to the server's IP rate limit. Configure `FORGE_ALLOWED_ORIGINS` for the deployed phone/web client.
 
-### Deployment limitation — not production-ready yet
+### Deployment and integration limitations
 
-The current pairing registry is process-memory only. Pending pairings and device records are lost on server restart and are not shared across multiple server instances or serverless invocations. It is a protocol/API prototype, not a durable production account/device system. Before public release, replace the in-memory registry with a durable transactional store, add authenticated account ownership and device limits, and wire the issued device token into the WSS upgrade/session authorization. The Windows Companion and phone UI are not yet integrated with these endpoints.
+SQLite pairing persistence is implemented and covered by automated local tests. For production, configure `FORGE_PAIRING_ENCRYPTION_KEY`, `NODE_ENV=production`, and a persistent `FORGE_DATA_DIR` as described in [SQLite pairing setup](./docs/SQLITE-DEVICE-PAIRING-SETUP.md). The SQLite configuration is designed for one continuously running server instance with a persistent local volume; do not use ephemeral serverless storage or multiple replicas sharing this file. Without the encryption key, development uses process memory only.
+
+The API endpoints are implemented, but the phone UI and Windows Companion are not yet wired to them. The issued device tokens are not yet connected to a persistent WSS/WebRTC control transport. Therefore this is durable pairing storage, not yet a complete remote desktop product.
