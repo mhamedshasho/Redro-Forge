@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "companion/RedroForge.Companion/**"
+      - "companion/RedroForge.Companion.Tests/**"
       - ".github/installer/**"
       - ".github/workflows/companion-build.yml"
 
@@ -25,6 +26,9 @@ jobs:
 
       - name: Restore
         run: dotnet restore companion/RedroForge.Companion/RedroForge.Companion.csproj
+
+      - name: Test local host
+        run: dotnet test companion/RedroForge.Companion.Tests/RedroForge.Companion.Tests.csproj --configuration Release
 
       - name: Build
         run: dotnet publish companion/RedroForge.Companion/RedroForge.Companion.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/RedroForge-Companion-win-x64
