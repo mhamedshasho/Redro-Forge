@@ -141,6 +141,76 @@ public sealed class LocalWorkspaceStore
         }
     }
 
+
+    public async Task ExportToFileAsync(string destinationPath, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(destinationPath)) throw new ArgumentException("A destination path is required.", nameof(destinationPath));
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!File.Exists(_dataPath)) throw new FileNotFoundException("No local workspace has been saved yet.", _dataPath);
+            var fullPath = Path.GetFullPath(destinationPath);
+            var directory = Path.GetDirectoryName(fullPath);
+            if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
+            File.Copy(_dataPath, fullPath, true);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task RestoreFromFileAsync(string sourcePath, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath)) throw new ArgumentException("A source path is required.", nameof(sourcePath));
+        var fullSourcePath = Path.GetFullPath(sourcePath);
+        if (!File.Exists(fullSourcePath)) throw new FileNotFoundException("Backup file not found.", fullSourcePath);
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            await ValidateBackupAsync(fullSourcePath, cancellationToken);
+            Directory.CreateDirectory(_root);
+            Directory.CreateDirectory(_backupDirectory);
+            if (File.Exists(_dataPath))
+            {
+                var safetyCopy = "workspace-before-restore-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".json";
+                File.Copy(_dataPath, Path.Combine(_backupDirectory, safetyCopy), false);
+                PruneBackups(20);
+            }
+            var temporaryPath = _dataPath + ".external-restore.tmp";
+            try
+            {
+                File.Copy(fullSourcePath, temporaryPath, true);
+                File.Move(temporaryPath, _dataPath, true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private static async Task ValidateBackupAsync(string path, CancellationToken cancellationToken)
+    {
+        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
+        using var envelope = await JsonDocument.ParseAsync(input, cancellationToken: cancellationToken);
+        var root = envelope.RootElement;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("format", out var format) ||
+            format.ValueKind != JsonValueKind.String ||
+            format.GetString() != "redro-forge-local" ||
+            !root.TryGetProperty("version", out var version) ||
+            !version.TryGetInt32(out var versionNumber) ||
+            versionNumber != 1 ||
+            !root.TryGetProperty("data", out var data) ||
+            data.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            throw new InvalidDataException("Invalid Redro Forge backup.");
+    }
+
     public IReadOnlyList<string> ListBackups()
     {
         if (!Directory.Exists(_backupDirectory)) return [];
