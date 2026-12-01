@@ -8,6 +8,7 @@ function digest(value) {
 }
 
 function encryptionKey(value) {
+  if (Buffer.isBuffer(value) && value.length === 32) return value;
   if (typeof value !== "string" || !value.trim()) throw new Error("FORGE_PAIRING_ENCRYPTION_KEY is required");
   const raw = value.trim();
   const key = /^[a-f0-9]{64}$/i.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
