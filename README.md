@@ -137,3 +137,20 @@ npm run desktop-agent
 Copyright (c) 2026 Muhammad Shasho. All rights reserved.
 
 See [LICENSE](./LICENSE).
+
+
+## Device pairing API foundation
+
+The managed server now exposes a one-time PC-to-phone pairing flow:
+
+- `POST /api/device/pair/start` creates a short-lived eight-digit code and a separate polling secret for the PC.
+- `POST /api/device/pair/claim` redeems the code once and returns a random device token to the phone.
+- `GET /api/device/pair/status?pairingId=...` uses the polling secret in the Authorization bearer header; after a successful claim it delivers the same device token once to the PC.
+- `GET /api/device/status` validates the device token.
+- `POST /api/device/revoke` revokes the paired device token.
+
+Pairing codes expire after three minutes; device tokens expire after 30 days. Pairing attempts are subject to the server's IP rate limit. Configure `FORGE_ALLOWED_ORIGINS` for the deployed phone/web client.
+
+### Deployment limitation — not production-ready yet
+
+The current pairing registry is process-memory only. Pending pairings and device records are lost on server restart and are not shared across multiple server instances or serverless invocations. It is a protocol/API prototype, not a durable production account/device system. Before public release, replace the in-memory registry with a durable transactional store, add authenticated account ownership and device limits, and wire the issued device token into the WSS upgrade/session authorization. The Windows Companion and phone UI are not yet integrated with these endpoints.
