@@ -7,23 +7,27 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { modelCandidates, isRetryableModelError } from "./model-router.js";
 import { getCachedResponse, setCachedResponse, sendLangfuseTrace, tokenBudgetForTask } from "./ai-efficiency.js";
-import { startDevicePairing, claimDevicePairing, getPairingStatus, verifyDeviceToken, revokeDeviceToken, getPairingStats, isDevicePairingEnabled } from "./device-pairing.js";
-import { createSupabasePairingStore } from "./supabase-device-pairing-store.js";
+import { startDevicePairing, claimDevicePairing, getPairingStatus, verifyDeviceToken, revokeDeviceToken } from "./device-pairing.js";
+import { createSqlitePairingStore } from "./sqlite-device-pairing-store.js";
 
 const execFileAsync = promisify(execFile);
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(serverDir, "..");
 const env = process.env;
-let supabasePairingStore = null;
+let sqlitePairingStore = null;
 try {
-  if (env.FORGE_SUPABASE_URL && env.FORGE_SUPABASE_SERVICE_ROLE_KEY && env.FORGE_PAIRING_ENCRYPTION_KEY) {
-    supabasePairingStore = createSupabasePairingStore({ url: env.FORGE_SUPABASE_URL, serviceRoleKey: env.FORGE_SUPABASE_SERVICE_ROLE_KEY, encryptionKey: env.FORGE_PAIRING_ENCRYPTION_KEY });
+  if (env.FORGE_PAIRING_ENCRYPTION_KEY) {
+    const dataDirectory = path.resolve(env.FORGE_DATA_DIR || path.join(appRoot, "data"));
+    sqlitePairingStore = createSqlitePairingStore({
+      databasePath: path.join(dataDirectory, "forge-pairing.sqlite"),
+      encryptionKey: env.FORGE_PAIRING_ENCRYPTION_KEY
+    });
   }
 } catch (error) {
-  console.error("Forge persistent pairing configuration rejected:", error.message);
+  console.error("Forge SQLite pairing configuration rejected:", error.message);
 }
-const devicePairingEnabled = env.NODE_ENV === "production" ? Boolean(supabasePairingStore) : true;
-const pairingStorage = supabasePairingStore ? "supabase" : "process-memory";
+const devicePairingEnabled = env.NODE_ENV === "production" ? Boolean(sqlitePairingStore) : true;
+const pairingStorage = sqlitePairingStore ? "sqlite" : "process-memory";
 const host = env.HOST || "0.0.0.0";
 const port = Number(env.PORT || env.FORGE_PORT || 3000);
 const requestTimeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 60000), 10000), 120000);
@@ -638,7 +642,7 @@ const server = http.createServer(async (req, res) => {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات اقتران كثيرة. انتظر قليلاً." });
     try {
       const body = await readJson(req);
-      const pairing = supabasePairingStore ? await supabasePairingStore.start(body.deviceName) : startDevicePairing(body.deviceName);
+      const pairing = sqlitePairingStore ? sqlitePairingStore.start(body.deviceName) : startDevicePairing(body.deviceName);
       return send(res, 201, { ok: true, ...pairing });
     } catch (error) {
       return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر بدء الاقتران") });
@@ -648,14 +652,14 @@ const server = http.createServer(async (req, res) => {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "محاولات اقتران كثيرة. انتظر قليلاً." });
     try {
       const body = await readJson(req);
-      return send(res, 200, supabasePairingStore ? await supabasePairingStore.claim(body.code) : claimDevicePairing(body.code));
+      return send(res, 200, sqlitePairingStore ? sqlitePairingStore.claim(body.code) : claimDevicePairing(body.code));
     } catch (error) {
       return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر إكمال الاقتران") });
     }
   }
   if (url.pathname === "/api/device/pair/status" && req.method === "GET") {
     try {
-      return send(res, 200, supabasePairingStore ? await supabasePairingStore.status(url.searchParams.get("pairingId"), (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "") : getPairingStatus(url.searchParams.get("pairingId"), (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : ""));
+      return send(res, 200, sqlitePairingStore ? sqlitePairingStore.status(url.searchParams.get("pairingId"), (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "") : getPairingStatus(url.searchParams.get("pairingId"), (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : ""));
     } catch (error) {
       return send(res, error.status || 404, { ok: false, error: String(error.message || "تعذر قراءة حالة الاقتران") });
     }
@@ -663,14 +667,14 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/device/revoke" && req.method === "POST") {
     const suppliedToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
     try {
-      return send(res, 200, supabasePairingStore ? await supabasePairingStore.revoke(suppliedToken) : revokeDeviceToken(suppliedToken));
+      return send(res, 200, sqlitePairingStore ? sqlitePairingStore.revoke(suppliedToken) : revokeDeviceToken(suppliedToken));
     } catch (error) {
       return send(res, error.status || 401, { ok: false, error: String(error.message || "تعذر إلغاء الاقتران") });
     }
   }
   if (url.pathname === "/api/device/status" && req.method === "GET") {
     const suppliedToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
-    const device = supabasePairingStore ? await supabasePairingStore.verify(suppliedToken) : verifyDeviceToken(suppliedToken);
+    const device = sqlitePairingStore ? sqlitePairingStore.verify(suppliedToken) : verifyDeviceToken(suppliedToken);
     if (!device) return send(res, 401, { ok: false, error: "Device token is invalid or expired" });
     return send(res, 200, { ok: true, device });
   }
