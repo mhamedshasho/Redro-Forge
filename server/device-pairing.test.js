@@ -5,7 +5,8 @@ import {
   claimDevicePairing,
   getPairingStatus,
   verifyDeviceToken,
-  revokeDeviceToken
+  revokeDeviceToken,
+  isDevicePairingEnabled
 } from "./device-pairing.js";
 
 test("pairing code is one-time and grants a revocable device token", () => {
@@ -65,4 +66,11 @@ test("device tokens are role-scoped and malformed tokens are rejected", () => {
   assert.equal(revokeDeviceToken(claimed.phoneToken).revoked, true);
   assert.equal(verifyDeviceToken(claimed.phoneToken), null);
   assert.equal(verifyDeviceToken(pc.deviceToken), null);
+});
+
+test("ephemeral pairing is disabled in production", () => {
+  assert.equal(isDevicePairingEnabled("production"), false);
+  assert.equal(isDevicePairingEnabled("development"), true);
+  assert.equal(isDevicePairingEnabled("test"), true);
+  assert.equal(isDevicePairingEnabled(undefined), true);
 });
