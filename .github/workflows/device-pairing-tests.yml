@@ -8,6 +8,11 @@ on:
       - "server/device-pairing.test.js"
       - "server/sqlite-device-pairing-store.js"
       - "server/sqlite-device-pairing-store.test.js"
+      - "server/package.json"
+      - "server/package-lock.json"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - ".dockerignore"
       - "app.js"
       - ".github/workflows/device-pairing-tests.yml"
   pull_request:
@@ -36,3 +41,4 @@ jobs:
       - run: node --check server/server.js
       - run: node --check server/sqlite-device-pairing-store.js
       - run: node --test server/device-pairing.test.js server/sqlite-device-pairing-store.test.js
+      - run: docker build -t redro-forge:test .
