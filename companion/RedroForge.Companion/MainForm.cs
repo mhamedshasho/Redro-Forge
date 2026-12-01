@@ -3,6 +3,7 @@ using System.Text.Json;
 using RedroForge.Companion.Security;
 using RedroForge.Companion.Storage;
 using RedroForge.Companion.Setup;
+using RedroForge.Companion.Networking;
 
 namespace RedroForge.Companion;
 
@@ -16,13 +17,19 @@ public sealed class MainForm : Form
     private readonly Label _storageStatus;
     private readonly Label _readinessStatus;
     private readonly SetupReadinessService _readiness = new();
+    private readonly SecureCredentialStore _credentialStore = new();
+    private readonly CancellationTokenSource _formCancellation = new();
+    private readonly TextBox _serverUrl;
+    private readonly Button _pairButton;
+    private readonly Label _pairingCode;
+    private readonly Label _pairingStatus;
 
     public MainForm()
     {
         Text = "REDRO FORGE · Companion";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(520, 440);
-        Size = new Size(660, 710);
+        Size = new Size(660, 860);
         BackColor = Color.FromArgb(17, 17, 20);
         ForeColor = Color.FromArgb(245, 245, 247);
         Font = new Font("Segoe UI", 10F);
@@ -64,7 +71,7 @@ public sealed class MainForm : Form
 
         _details = new Label
         {
-            Text = "هذه نسخة تأسيسية فقط. الاتصال بالهاتف والأوامر عن بُعد غير مفعّلة.",
+            Text = "اربط هذا الكمبيوتر بهاتفك عبر خادم Forge آمن. التحكم المباشر لا يزال قيد التطوير.",
             ForeColor = Color.FromArgb(210, 210, 216),
             Location = new Point(20, 60),
             Size = new Size(500, 58)
@@ -72,7 +79,7 @@ public sealed class MainForm : Form
 
         var safety = new Label
         {
-            Text = "لا يعمل التطبيق في الخلفية، ولا يستقبل أوامر، ولا يلتقط الشاشة أو يسجل ضغطات المفاتيح.",
+            Text = "يعمل الاقتران عبر HTTPS فقط، ولا يبدأ مشاهدة الشاشة أو التحكم بها تلقائياً.",
             ForeColor = Color.FromArgb(160, 160, 170),
             Location = new Point(20, 124),
             Size = new Size(500, 38)
@@ -84,14 +91,14 @@ public sealed class MainForm : Form
         {
             Text = "التخزين المحلي: جارٍ الفحص...",
             ForeColor = Color.FromArgb(190, 190, 200),
-            Location = new Point(30, 300),
+            Location = new Point(30, 465),
             Size = new Size(530, 24)
         };
 
         var openStorageButton = new Button
         {
             Text = "فتح مجلد بيانات Redro Forge",
-            Location = new Point(28, 520),
+            Location = new Point(28, 690),
             Size = new Size(270, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(48, 48, 56),
@@ -121,7 +128,7 @@ public sealed class MainForm : Form
         var exportBackupButton = new Button
         {
             Text = "تصدير نسخة احتياطية",
-            Location = new Point(28, 334),
+            Location = new Point(28, 500),
             Size = new Size(270, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(48, 48, 56),
@@ -154,7 +161,7 @@ public sealed class MainForm : Form
         var restoreBackupButton = new Button
         {
             Text = "استعادة نسخة احتياطية",
-            Location = new Point(310, 334),
+            Location = new Point(310, 500),
             Size = new Size(266, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(68, 43, 48),
@@ -189,7 +196,7 @@ public sealed class MainForm : Form
         var readinessButton = new Button
         {
             Text = "فحص جاهزية الإعداد",
-            Location = new Point(28, 390),
+            Location = new Point(28, 555),
             Size = new Size(270, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(145, 35, 43),
@@ -213,14 +220,14 @@ public sealed class MainForm : Form
         {
             Text = "لم يتم فحص متطلبات الإعداد بعد.",
             ForeColor = Color.FromArgb(190, 190, 200),
-            Location = new Point(30, 438),
+            Location = new Point(30, 603),
             Size = new Size(550, 70)
         };
 
         _stopButton = new Button
         {
             Text = "إيقاف الجلسات وإغلاق Companion",
-            Location = new Point(28, 570),
+            Location = new Point(28, 740),
             Size = new Size(270, 42),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(145, 35, 43),
@@ -233,18 +240,127 @@ public sealed class MainForm : Form
             _authorization.RevokeAll();
             Close();
         };
-        FormClosing += (_, _) => _authorization.RevokeAll();
+        FormClosing += (_, _) =>
+        {
+            _formCancellation.Cancel();
+            _authorization.RevokeAll();
+        };
 
         var footer = new Label
         {
             Text = "Foundation build · لا توجد جلسات تحكم نشطة",
             ForeColor = Color.FromArgb(130, 130, 140),
             AutoSize = true,
-            Location = new Point(28, 630)
+            Location = new Point(28, 800)
         };
 
-        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer]);
+        var serverLabel = new Label
+        {
+            Text = "عنوان خادم Forge (HTTPS)",
+            ForeColor = Color.FromArgb(205, 205, 214),
+            Location = new Point(30, 300),
+            Size = new Size(220, 22)
+        };
+
+        _serverUrl = new TextBox
+        {
+            Text = "https://",
+            Location = new Point(28, 326),
+            Size = new Size(365, 34),
+            BackColor = Color.FromArgb(34, 34, 40),
+            ForeColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+
+        _pairButton = new Button
+        {
+            Text = "إنشاء رمز ربط",
+            Location = new Point(405, 324),
+            Size = new Size(171, 38),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(145, 35, 43),
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand
+        };
+        _pairButton.FlatAppearance.BorderSize = 0;
+        _pairButton.Click += async (_, _) => await PairWithPhoneAsync();
+
+        _pairingCode = new Label
+        {
+            Text = "رمز الربط سيظهر هنا",
+            Font = new Font("Segoe UI", 19F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(245, 245, 247),
+            Location = new Point(30, 370),
+            Size = new Size(250, 38)
+        };
+
+        _pairingStatus = new Label
+        {
+            Text = "أدخل عنوان خادمك ثم أنشئ رمز الربط.",
+            ForeColor = Color.FromArgb(190, 190, 200),
+            Location = new Point(30, 412),
+            Size = new Size(550, 40)
+        };
+
+        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus]);
         Shown += async (_, _) => await RefreshStorageStatusAsync();
+    }
+
+    private async Task PairWithPhoneAsync()
+    {
+        if (!Uri.TryCreate(_serverUrl.Text.Trim(), UriKind.Absolute, out var serverUri) || serverUri.Scheme != Uri.UriSchemeHttps)
+        {
+            MessageBox.Show(this, "أدخل عنوان خادم صالحاً يبدأ بـ https://", "عنوان الخادم غير صالح", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _pairButton.Enabled = false;
+        _pairingCode.Text = "••••••••";
+        _pairingStatus.Text = "جارٍ إنشاء طلب الاقتران الآمن...";
+        try
+        {
+            using var client = new DevicePairingClient(serverUri);
+            using var pairingCancellation = CancellationTokenSource.CreateLinkedTokenSource(_formCancellation.Token);
+            var started = await client.StartAsync(Environment.MachineName, pairingCancellation.Token);
+            _pairingCode.Text = started.Code;
+            _pairingStatus.Text = "أدخل الرمز في تطبيق الهاتف. الرمز صالح لثلاث دقائق.";
+
+            var expiresAt = DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(started.ExpiresInSeconds, 1, 180));
+            while (DateTimeOffset.UtcNow < expiresAt && !pairingCancellation.IsCancellationRequested)
+            {
+                var result = await client.GetStatusAsync(started.PairingId, started.PollSecret, pairingCancellation.Token);
+                if (result.Status == "paired" && !string.IsNullOrWhiteSpace(result.DeviceId) && !string.IsNullOrWhiteSpace(result.DeviceToken))
+                {
+                    await _credentialStore.SaveAsync(new DeviceCredential
+                    {
+                        DeviceId = result.DeviceId,
+                        AccessToken = result.DeviceToken,
+                        ExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(30)
+                    }, pairingCancellation.Token);
+                    _pairingCode.Text = "تم الربط";
+                    _pairingStatus.Text = "تم حفظ اعتماد هذا الكمبيوتر محلياً بشكل محمي. قناة التحكم لم تُفعّل بعد.";
+                    _status.Text = "تم اقتران الكمبيوتر";
+                    _status.ForeColor = Color.FromArgb(120, 205, 145);
+                    return;
+                }
+                await Task.Delay(TimeSpan.FromSeconds(2), pairingCancellation.Token);
+            }
+
+            _pairingStatus.Text = "انتهت صلاحية رمز الربط. أنشئ رمزاً جديداً وحاول مرة أخرى.";
+            _pairingCode.Text = "منتهي";
+        }
+        catch (OperationCanceledException) when (_formCancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _pairingStatus.Text = "تعذّر إكمال الاقتران: " + ex.Message;
+            _pairingCode.Text = "غير متصل";
+        }
+        finally
+        {
+            if (!IsDisposed) _pairButton.Enabled = true;
+        }
     }
 
     private async Task RefreshStorageStatusAsync()
