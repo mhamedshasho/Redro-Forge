@@ -23,13 +23,17 @@ public sealed class MainForm : Form
     private readonly Button _pairButton;
     private readonly Label _pairingCode;
     private readonly Label _pairingStatus;
+    private readonly ComboBox _lanAddress;
+    private readonly Button _localStartButton;
+    private readonly Label _localStatus;
+    private LocalHealthHost? _localHost;
 
     public MainForm()
     {
         Text = "REDRO FORGE · Companion";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(520, 440);
-        Size = new Size(660, 860);
+        Size = new Size(660, 980);
         BackColor = Color.FromArgb(17, 17, 20);
         ForeColor = Color.FromArgb(245, 245, 247);
         Font = new Font("Segoe UI", 10F);
@@ -91,14 +95,14 @@ public sealed class MainForm : Form
         {
             Text = "التخزين المحلي: جارٍ الفحص...",
             ForeColor = Color.FromArgb(190, 190, 200),
-            Location = new Point(30, 465),
+            Location = new Point(30, 620),
             Size = new Size(530, 24)
         };
 
         var openStorageButton = new Button
         {
             Text = "فتح مجلد بيانات Redro Forge",
-            Location = new Point(28, 690),
+            Location = new Point(28, 840),
             Size = new Size(270, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(48, 48, 56),
@@ -128,7 +132,7 @@ public sealed class MainForm : Form
         var exportBackupButton = new Button
         {
             Text = "تصدير نسخة احتياطية",
-            Location = new Point(28, 500),
+            Location = new Point(28, 650),
             Size = new Size(270, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(48, 48, 56),
@@ -161,7 +165,7 @@ public sealed class MainForm : Form
         var restoreBackupButton = new Button
         {
             Text = "استعادة نسخة احتياطية",
-            Location = new Point(310, 500),
+            Location = new Point(310, 650),
             Size = new Size(266, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(68, 43, 48),
@@ -196,7 +200,7 @@ public sealed class MainForm : Form
         var readinessButton = new Button
         {
             Text = "فحص جاهزية الإعداد",
-            Location = new Point(28, 555),
+            Location = new Point(28, 705),
             Size = new Size(270, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(145, 35, 43),
@@ -220,14 +224,14 @@ public sealed class MainForm : Form
         {
             Text = "لم يتم فحص متطلبات الإعداد بعد.",
             ForeColor = Color.FromArgb(190, 190, 200),
-            Location = new Point(30, 603),
+            Location = new Point(30, 753),
             Size = new Size(550, 70)
         };
 
         _stopButton = new Button
         {
             Text = "إيقاف الجلسات وإغلاق Companion",
-            Location = new Point(28, 740),
+            Location = new Point(28, 890),
             Size = new Size(270, 42),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(145, 35, 43),
@@ -240,10 +244,15 @@ public sealed class MainForm : Form
             _authorization.RevokeAll();
             Close();
         };
-        FormClosing += (_, _) =>
+        FormClosing += async (_, _) =>
         {
             _formCancellation.Cancel();
             _authorization.RevokeAll();
+            if (_localHost is not null)
+            {
+                await _localHost.DisposeAsync();
+                _localHost = null;
+            }
         };
 
         var footer = new Label
@@ -251,7 +260,7 @@ public sealed class MainForm : Form
             Text = "Foundation build · لا توجد جلسات تحكم نشطة",
             ForeColor = Color.FromArgb(130, 130, 140),
             AutoSize = true,
-            Location = new Point(28, 800)
+            Location = new Point(28, 940)
         };
 
         var serverLabel = new Label
@@ -296,14 +305,121 @@ public sealed class MainForm : Form
 
         _pairingStatus = new Label
         {
-            Text = "أدخل عنوان خادمك ثم أنشئ رمز الربط.",
+            Text = "الاقتران السحابي الحالي منفصل عن وضع Local First.",
             ForeColor = Color.FromArgb(190, 190, 200),
             Location = new Point(30, 412),
             Size = new Size(550, 40)
         };
 
-        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus]);
-        Shown += async (_, _) => await RefreshStorageStatusAsync();
+        var localTitle = new Label
+        {
+            Text = "اتصال محلي · نفس شبكة Wi-Fi",
+            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(239, 55, 66),
+            Location = new Point(30, 458),
+            Size = new Size(300, 26)
+        };
+
+        _lanAddress = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Location = new Point(28, 488),
+            Size = new Size(260, 32),
+            BackColor = Color.FromArgb(34, 34, 40),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat
+        };
+
+        var refreshLanButton = new Button
+        {
+            Text = "تحديث الشبكات",
+            Location = new Point(298, 486),
+            Size = new Size(125, 36),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(48, 48, 56),
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand
+        };
+        refreshLanButton.Click += (_, _) => RefreshLanAddresses();
+
+        _localStartButton = new Button
+        {
+            Text = "تشغيل الفحص المحلي",
+            Location = new Point(432, 486),
+            Size = new Size(144, 36),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(145, 35, 43),
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand
+        };
+        _localStartButton.FlatAppearance.BorderSize = 0;
+        _localStartButton.Click += async (_, _) => await ToggleLocalHostAsync();
+
+        _localStatus = new Label
+        {
+            Text = "متوقف · لا يوجد اتصال محلي نشط",
+            ForeColor = Color.FromArgb(190, 190, 200),
+            Location = new Point(30, 530),
+            Size = new Size(550, 58)
+        };
+
+        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus, localTitle, _lanAddress, refreshLanButton, _localStartButton, _localStatus]);
+        Shown += async (_, _) =>
+        {
+            RefreshLanAddresses();
+            await RefreshStorageStatusAsync();
+        };
+    }
+
+    private void RefreshLanAddresses()
+    {
+        _lanAddress.Items.Clear();
+        foreach (var address in LocalHealthHost.GetPrivateLanAddresses())
+            _lanAddress.Items.Add(address.ToString());
+        if (_lanAddress.Items.Count > 0) _lanAddress.SelectedIndex = 0;
+        _localStatus.Text = _lanAddress.Items.Count > 0
+            ? "تم العثور على عناوين شبكة محلية خاصة. اختر الشبكة التي يتصل بها هاتفك."
+            : "لم يتم العثور على عنوان IPv4 خاص نشط. تحقق من اتصال Wi-Fi أو Ethernet.";
+    }
+
+    private async Task ToggleLocalHostAsync()
+    {
+        if (_localHost is not null)
+        {
+            await _localHost.DisposeAsync();
+            _localHost = null;
+            _localStartButton.Text = "تشغيل الفحص المحلي";
+            _localStatus.Text = "متوقف · تم إغلاق منفذ الفحص المحلي.";
+            return;
+        }
+
+        if (_lanAddress.SelectedItem is not string selected ||
+            !System.Net.IPAddress.TryParse(selected, out var address))
+        {
+            MessageBox.Show(this, "اختر عنوان شبكة محلية صالحاً أولاً.", "لا توجد شبكة محددة", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _localStartButton.Enabled = false;
+        try
+        {
+            _localHost = await LocalHealthHost.StartAsync(address, _formCancellation.Token);
+            _localStartButton.Text = "إيقاف الفحص المحلي";
+            _localStatus.Text = $"الفحص المحلي يعمل على: {_localHost.HealthUri}\nهذا endpoint تشخيصي فقط؛ لا ينفذ اقتراناً أو مشاهدة شاشة أو تحكماً ولا يستقبل رموز دخول.";
+        }
+        catch (Exception ex)
+        {
+            _localStatus.Text = "تعذّر تشغيل الفحص المحلي: " + ex.Message;
+            if (_localHost is not null)
+            {
+                await _localHost.DisposeAsync();
+                _localHost = null;
+            }
+        }
+        finally
+        {
+            _localStartButton.Enabled = true;
+        }
     }
 
     private async Task PairWithPhoneAsync()
