@@ -2,7 +2,7 @@
 
 ## Target platform
 
-Supported host target: Windows 10 and Windows 11. Initial client target: Android phone browser/PWA. The first implementation stage uses PowerShell 5.1+ and built-in CIM/NetAdapter queries; screen capture and input control will use a separate native companion.
+Supported host target: Windows 10 and Windows 11. Initial secure local-control client target: native Android application. The existing browser/PWA remains the AI/workspace interface, not the TLS pinning security boundary. The first implementation stage uses PowerShell 5.1+ and built-in CIM/NetAdapter queries; screen capture and input control will use a separate native companion.
 
 ## Architecture decision
 
@@ -97,7 +97,8 @@ The reference describes a native host agent, DXGI Desktop Duplication, WebRTC me
 - [ ] Wire one-time pairing to authenticated outbound signaling; add TLS-protected exchange, short-lived session credentials, replay protection, visible active-session state, and immediate local revoke.
 - [ ] Implement cloud-mediated file upload/download with chunking, checksum verification, resumable transfer, user-selected destination and safe file-name/path handling.
 - [ ] Add explicit Windows document-open action for user-selected files (including Microsoft Word when installed); PDF import/convert and inserting extracted PDF text into a Word document must remain distinct user-confirmed actions.
-- [ ] Build an Android APK wrapper or native client after confirming the production Forge URL; PWA installation is not an APK release.
+- [x] Add the initial native Android project, camera-based QR scanner, local endpoint/fingerprint/challenge/expiry validation, and automated debug APK workflow.
+- [ ] Implement the Windows TLS host and QR issuer, then connect Android using scoped certificate pinning and challenge redemption. The current Android app does not yet pair or control the PC.
 - [ ] Run node --check on both server entry points and perform authenticated endpoint tests on Windows 10 and Windows 11.
 - [ ] Build and sign the native Windows companion. The current shell has not been built or tested on Windows.
 - [ ] Add an authenticated outbound companion channel for phone-initiated power commands; do not use the phone browser's localhost connection as a remote transport.
