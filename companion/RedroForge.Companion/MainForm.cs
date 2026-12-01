@@ -27,6 +27,9 @@ public sealed class MainForm : Form
     private readonly Button _localStartButton;
     private readonly Label _localStatus;
     private LocalHealthHost? _localHost;
+    private LocalTlsHost? _tlsHost;
+    private readonly Button _tlsStartButton;
+    private readonly Label _tlsStatus;
 
     public MainForm()
     {
@@ -252,6 +255,11 @@ public sealed class MainForm : Form
                 await _localHost.DisposeAsync();
                 _localHost = null;
             }
+            if (_tlsHost is not null)
+            {
+                await _tlsHost.DisposeAsync();
+                _tlsHost = null;
+            }
         };
 
         var footer = new Label
@@ -359,10 +367,31 @@ public sealed class MainForm : Form
             Text = "متوقف · لا يوجد اتصال محلي نشط",
             ForeColor = Color.FromArgb(190, 190, 200),
             Location = new Point(30, 530),
-            Size = new Size(550, 58)
+            Size = new Size(390, 58)
         };
 
-        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus, localTitle, _lanAddress, refreshLanButton, _localStartButton, _localStatus]);
+        _tlsStartButton = new Button
+        {
+            Text = "تشغيل HTTPS الآمن",
+            Location = new Point(432, 530),
+            Size = new Size(144, 36),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(145, 35, 43),
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand
+        };
+        _tlsStartButton.FlatAppearance.BorderSize = 0;
+        _tlsStartButton.Click += async (_, _) => await ToggleTlsHostAsync();
+
+        _tlsStatus = new Label
+        {
+            Text = "HTTPS متوقف · لا يوجد خادم TLS نشط",
+            ForeColor = Color.FromArgb(190, 190, 200),
+            Location = new Point(30, 570),
+            Size = new Size(550, 42)
+        };
+
+        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus, localTitle, _lanAddress, refreshLanButton, _localStartButton, _localStatus, _tlsStartButton, _tlsStatus]);
         Shown += async (_, _) =>
         {
             RefreshLanAddresses();
