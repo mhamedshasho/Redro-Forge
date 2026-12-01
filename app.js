@@ -1,4 +1,6 @@
 const STORAGE_KEY = "redro-forge-projects-v1";
+const CHAT_TRANSCRIPT_KEY = "redro-forge-chat-transcript-v1";
+const CHAT_TRANSCRIPT_LIMIT = 80;
 const $ = (id) => document.getElementById(id);
 let projects = loadProjects();
 let activeProjectId = null;
@@ -30,6 +32,31 @@ function notify(message) {
   toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2800);
 }
 
+function loadChatTranscript() {
+  try {
+    const value = JSON.parse(localStorage.getItem(CHAT_TRANSCRIPT_KEY) || "[]");
+    if (!Array.isArray(value)) return [];
+    return value.filter((item) => item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string")
+      .slice(-CHAT_TRANSCRIPT_LIMIT)
+      .map((item) => ({ role: item.role, text: item.text.slice(0, 12000), createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString() }));
+  } catch {
+    return [];
+  }
+}
+
+let chatTranscript = loadChatTranscript();
+
+function saveChatTranscript() {
+  try {
+    chatTranscript = chatTranscript.slice(-CHAT_TRANSCRIPT_LIMIT);
+    localStorage.setItem(CHAT_TRANSCRIPT_KEY, JSON.stringify(chatTranscript));
+    return true;
+  } catch {
+    notify("تعذّر حفظ سجل المحادثة؛ صدّر نسخة احتياطية لتجنب فقدانه.");
+    return false;
+  }
+}
+
 function saveProjects() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
@@ -57,7 +84,8 @@ function exportAllProjects() {
     format: "redro-forge-backup",
     version: 1,
     exportedAt: new Date().toISOString(),
-    projects
+    projects,
+    chatMessages: chatTranscript
   });
   notify("تم تجهيز النسخة الاحتياطية");
 }
@@ -355,7 +383,7 @@ function setServiceCard(state, title, message) {
   $("serviceMessage").textContent = message;
 }
 
-function addChatMessage(role, text, operations = []) {
+function addChatMessage(role, text, operations = [], options = {}) {
   const output = $("chatOutput");
   const article = document.createElement("article");
   article.className = "chat-message " + role;
@@ -401,6 +429,10 @@ function addChatMessage(role, text, operations = []) {
     article.append(trace);
   }
   output.append(article);
+  if (options.persist !== false && (role === "user" || role === "assistant")) {
+    chatTranscript.push({ role, text: String(text).slice(0, 12000), createdAt: new Date().toISOString() });
+    saveChatTranscript();
+  }
   if (role !== "user" && voiceOutputEnabled) speakAnswer(text);
   article.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -1217,6 +1249,8 @@ document.querySelectorAll("[data-prompt]").forEach((button) => button.addEventLi
   $("promptInput").value = button.dataset.prompt;
   $("promptInput").focus();
 }));
+chatTranscript.forEach((message) => addChatMessage(message.role, message.text, [], { persist: false }));
+chatHistory = chatTranscript.slice(-10).map((message) => ({ role: message.role, content: message.text }));
 renderProjects();
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
