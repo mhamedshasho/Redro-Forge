@@ -6,6 +6,7 @@ on:
       - "app.js"
       - "index.html"
       - "styles.css"
+      - "sw.js"
       - ".github/workflows/frontend-checks.yml"
   pull_request:
     paths:
@@ -34,3 +35,6 @@ jobs:
           grep -q 'function toggleVoiceInput' app.js
           grep -q 'function speakAnswer' app.js
           grep -q 'chat-message-actions' app.js
+          grep -q 'redro-forge-chat-transcript-v1' app.js
+          grep -q 'chatMessages: chatTranscript' app.js
+          grep -q 'chatTranscript.forEach' app.js
