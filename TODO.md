@@ -13,6 +13,15 @@
 
 **Current Android limitation:** the app currently scans and validates the agreed QR payload shape only. It does not pair, send credentials, view the PC screen, or control input. The QR validator is not a substitute for certificate pinning or an authenticated TLS session.
 
+## Local Windows TLS foundation
+
+- [x] Add a separate HTTPS listener bound only to the explicitly selected RFC1918 IPv4 address.
+- [x] Generate an in-memory self-signed server certificate with an IP subject alternative name and SHA-256 fingerprint.
+- [x] Restrict the listener to TLS 1.2/1.3 and expose only a diagnostic GET endpoint; stop and dispose the listener and certificate with the Companion.
+- [x] Add tests for pinned TLS diagnostics and rejection of loopback, public, and link-local addresses.
+- [ ] Add QR issuance and a local authenticated pairing protocol; the TLS diagnostic endpoint does not accept pairing data.
+- [ ] Add Android certificate pinning and challenge verification before enabling any pairing endpoint.
+
 ## Implemented
 
 - Managed AI agent with server-side model credentials.
