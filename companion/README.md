@@ -67,3 +67,18 @@ This is a transport foundation, not a finished remote connection. It is not yet 
 
 ### Current boundaries
 The WSS transport and DPAPI credential storage are separate foundations and are not yet wired together. There is still no production pairing API, account authentication, token refresh/revocation endpoint, Windows service installer, code-signing certificate, or end-to-end remote session. The workflow has been added but its first run and artifact have not yet been verified. Do not distribute an unsigned build as a trusted installer.
+
+
+## Windows installer
+
+The Companion workflow now also compiles a per-user Windows installer using Inno Setup.
+
+- Installer artifact: `RedroForge-Setup-win-x64`
+- Portable artifact: `RedroForge-Companion-win-x64`
+- The installer targets Windows x64 and installs under the current user's `%LOCALAPPDATA%\Programs` directory.
+- It uses `PrivilegesRequired=lowest`; it does not request administrator elevation or register a Windows service.
+- A Start Menu shortcut is created. A desktop shortcut is optional and unchecked by default.
+- The installer offers to launch the Companion after installation.
+- It does not configure automatic startup or establish a phone connection.
+
+The installer is not code-signed yet. Windows SmartScreen may show an unknown-publisher warning. Verify that the download comes from this repository's Actions artifact before running it. The installer only packages the current Companion foundation; remote phone pairing/control is not implemented.
