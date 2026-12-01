@@ -388,7 +388,7 @@ public sealed class MainForm : Form
             Text = "HTTPS متوقف · لا يوجد خادم TLS نشط",
             ForeColor = Color.FromArgb(190, 190, 200),
             Location = new Point(30, 570),
-            Size = new Size(550, 42)
+            Size = new Size(550, 48)
         };
 
         Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus, localTitle, _lanAddress, refreshLanButton, _localStartButton, _localStatus, _tlsStartButton, _tlsStatus]);
