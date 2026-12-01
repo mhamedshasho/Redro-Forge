@@ -113,7 +113,6 @@ public sealed class OutboundControlChannel : IAsyncDisposable
 
                 socket.Options.SetRequestHeader("Authorization", "Bearer " + credential);
                 socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(25);
-                socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(10);
 
                 await socket.ConnectAsync(_endpoint, cancellationToken);
                 attempt = 0;
