@@ -68,6 +68,15 @@ The local-control phone client will be a **native Android application**. The exi
 
 **Current limitation:** this first listener is an unauthenticated, HTTP health-check endpoint only. It is not a pairing endpoint and must never carry tokens, personal data, screen content, or control messages. It is a local-host foundation test, not the secure phone connection. Automated Windows tests cover its current diagnostic behavior; they do not make the endpoint suitable for credentials or control traffic.
 
+### Phase L2 — initial code-service verification
+
+- [x] Make pairing-code expiry use an injectable `TimeProvider` for deterministic tests.
+- [x] Add automated tests for eight-digit format, two-minute expiry, single-use redemption, five failed attempts, explicit revocation, replacement of an older code, and concurrent redemption (exactly one successful consumer).
+- [ ] Connect the code service to the TLS pairing endpoint and bind redemption to the QR challenge and the requesting device identity.
+- [ ] Add per-IP/network rate limits and issue role-scoped credentials only after explicit PC approval.
+
+The code service remains an in-memory foundation. These tests do not mean that local pairing is available yet.
+
 ### Phase L2 — Secure local pairing
 - [ ] Choose and implement a TLS approach compatible with the selected phone client.
 - [ ] Add QR pairing containing only the local endpoint and a short-lived pairing challenge; never put bearer tokens in the QR.
