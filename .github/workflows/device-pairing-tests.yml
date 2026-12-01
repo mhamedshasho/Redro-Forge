@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - "server/device-pairing.js"
+      - "server/server.js"
       - "server/device-pairing.test.js"
       - ".github/workflows/device-pairing-tests.yml"
   workflow_dispatch:
