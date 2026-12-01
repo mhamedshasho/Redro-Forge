@@ -4,3 +4,4 @@ license-*.txt
 tessdata/
 .tesseract-cache/
 node_modules/
+/data/
