@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using RedroForge.Companion.Security;
 using RedroForge.Companion.Storage;
+using RedroForge.Companion.Setup;
 
 namespace RedroForge.Companion;
 
@@ -13,13 +14,15 @@ public sealed class MainForm : Form
     private readonly SessionAuthorizationService _authorization = new();
     private readonly LocalWorkspaceStore _workspaceStore = new();
     private readonly Label _storageStatus;
+    private readonly Label _readinessStatus;
+    private readonly SetupReadinessService _readiness = new();
 
     public MainForm()
     {
         Text = "REDRO FORGE · Companion";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(520, 440);
-        Size = new Size(660, 570);
+        Size = new Size(660, 710);
         BackColor = Color.FromArgb(17, 17, 20);
         ForeColor = Color.FromArgb(245, 245, 247);
         Font = new Font("Segoe UI", 10F);
@@ -88,7 +91,7 @@ public sealed class MainForm : Form
         var openStorageButton = new Button
         {
             Text = "فتح مجلد بيانات Redro Forge",
-            Location = new Point(28, 390),
+            Location = new Point(28, 520),
             Size = new Size(270, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(48, 48, 56),
@@ -183,10 +186,41 @@ public sealed class MainForm : Form
             }
         };
 
+        var readinessButton = new Button
+        {
+            Text = "فحص جاهزية الإعداد",
+            Location = new Point(28, 390),
+            Size = new Size(270, 38),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(145, 35, 43),
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand
+        };
+        readinessButton.FlatAppearance.BorderSize = 0;
+        readinessButton.Click += (_, _) =>
+        {
+            var checks = _readiness.Run();
+            var passed = checks.Count(check => check.Passed);
+            _readinessStatus.Text = string.Join(Environment.NewLine, checks.Select(check =>
+                $"{(check.Passed ? "✓" : "•")} {check.Name}: {check.Details}"));
+            _readinessStatus.ForeColor = passed == checks.Count
+                ? Color.FromArgb(120, 205, 145)
+                : Color.FromArgb(235, 190, 130);
+            _details.Text = $"فحص الجاهزية: {passed} من {checks.Count} بنجاح. هذا الفحص محلي ولا ينشئ اتصالاً بالهاتف.";
+        };
+
+        _readinessStatus = new Label
+        {
+            Text = "لم يتم فحص متطلبات الإعداد بعد.",
+            ForeColor = Color.FromArgb(190, 190, 200),
+            Location = new Point(30, 438),
+            Size = new Size(550, 70)
+        };
+
         _stopButton = new Button
         {
             Text = "إيقاف الجلسات وإغلاق Companion",
-            Location = new Point(28, 446),
+            Location = new Point(28, 570),
             Size = new Size(270, 42),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(145, 35, 43),
@@ -206,10 +240,10 @@ public sealed class MainForm : Form
             Text = "Foundation build · لا توجد جلسات تحكم نشطة",
             ForeColor = Color.FromArgb(130, 130, 140),
             AutoSize = true,
-            Location = new Point(28, 505)
+            Location = new Point(28, 630)
         };
 
-        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, openStorageButton, _stopButton, footer]);
+        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer]);
         Shown += async (_, _) => await RefreshStorageStatusAsync();
     }
 
