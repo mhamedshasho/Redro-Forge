@@ -144,10 +144,10 @@ See [LICENSE](./LICENSE).
 The managed server now exposes a one-time PC-to-phone pairing flow:
 
 - `POST /api/device/pair/start` creates a short-lived eight-digit code and a separate polling secret for the PC.
-- `POST /api/device/pair/claim` redeems the code once and returns a random device token to the phone.
-- `GET /api/device/pair/status?pairingId=...` uses the polling secret in the Authorization bearer header; after a successful claim it delivers the same device token once to the PC.
-- `GET /api/device/status` validates the device token.
-- `POST /api/device/revoke` revokes the paired device token.
+- `POST /api/device/pair/claim` redeems the code once and returns a phone-only token.
+- `GET /api/device/pair/status?pairingId=...` uses the polling secret in the Authorization bearer header; after a successful claim it delivers a separate PC-only token once to the computer.
+- `GET /api/device/status` validates either role-specific token and reports its role.
+- `POST /api/device/revoke` revokes the paired device and both role-specific tokens.
 
 Pairing codes expire after three minutes; device tokens expire after 30 days. Pairing attempts are subject to the server's IP rate limit. Configure `FORGE_ALLOWED_ORIGINS` for the deployed phone/web client.
 
