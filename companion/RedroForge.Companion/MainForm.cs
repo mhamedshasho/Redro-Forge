@@ -208,6 +208,13 @@ public sealed class MainForm : Form
             Cursor = Cursors.Hand
         };
         readinessButton.FlatAppearance.BorderSize = 0;
+        _readinessStatus = new Label
+        {
+            Text = "لم يتم فحص متطلبات الإعداد بعد.",
+            ForeColor = Color.FromArgb(190, 190, 200),
+            Location = new Point(30, 753),
+            Size = new Size(550, 70)
+        };
         readinessButton.Click += (_, _) =>
         {
             var checks = _readiness.Run();
@@ -218,14 +225,6 @@ public sealed class MainForm : Form
                 ? Color.FromArgb(120, 205, 145)
                 : Color.FromArgb(235, 190, 130);
             _details.Text = $"فحص الجاهزية: {passed} من {checks.Count} بنجاح. هذا الفحص محلي ولا ينشئ اتصالاً بالهاتف.";
-        };
-
-        _readinessStatus = new Label
-        {
-            Text = "لم يتم فحص متطلبات الإعداد بعد.",
-            ForeColor = Color.FromArgb(190, 190, 200),
-            Location = new Point(30, 753),
-            Size = new Size(550, 70)
         };
 
         _stopButton = new Button
