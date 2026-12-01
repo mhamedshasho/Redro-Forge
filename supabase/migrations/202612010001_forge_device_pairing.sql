@@ -124,7 +124,12 @@ language sql
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object('device_id', id, 'device_name', device_name, 'expires_at', expires_at)
+  select jsonb_build_object(
+    'device_id', id,
+    'device_name', device_name,
+    'role', case when phone_token_hash = p_token_hash then 'phone' else 'pc' end,
+    'expires_at', expires_at
+  )
   from public.forge_devices
   where (phone_token_hash = p_token_hash or pc_token_hash = p_token_hash)
     and revoked_at is null and expires_at > now()
