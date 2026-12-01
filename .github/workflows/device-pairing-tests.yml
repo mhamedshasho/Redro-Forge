@@ -1,0 +1,27 @@
+name: Device Pairing Tests
+
+on:
+  push:
+    paths:
+      - "server/device-pairing.js"
+      - "server/device-pairing.test.js"
+      - ".github/workflows/device-pairing-tests.yml"
+  pull_request:
+    paths:
+      - "server/device-pairing.js"
+      - "server/device-pairing.test.js"
+      - ".github/workflows/device-pairing-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test server/device-pairing.test.js
