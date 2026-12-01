@@ -21,6 +21,7 @@ REDRO FORGE يحوّل الطلبات الطبيعية إلى عمل برمجي 
 - **Browser Relay (الحالي):** جسر يمرر طلبات أدوات الوكيل من الخادم المُدار إلى المتصفح ثم إلى Desktop Agent المحلي؛ يتطلب بقاء متصفح Forge مفتوحاً على الكمبيوتر، لذلك لا يحقق الوصول من خارج المنزل وحده.
 - **Windows diagnostics:** فحص قراءة فقط لمعلومات Windows 10/11 والأجهزة من واجهة Forge. عند طلب المساعد للتقرير تظهر موافقة منفصلة قبل إرساله إلى خدمة الذكاء الاصطناعي، مع استبعاد اسم الكمبيوتر وتسميات الأقراص وأسماء محولات الشبكة.
 - **Windows Companion foundation:** تطبيق .NET 8 ظاهر للمستخدم، يعمل بصلاحيات المستخدم العادي. قناة الاتصال الصادر وربطها بتدفق الاقتران لا تزال قيد التنفيذ.
+- **Native Android client foundation:** تطبيق Android أصلي مع كاميرا وقراءة QR والتحقق من بنية بيانات الاقتران المحلي (HTTPS، عنوان IPv4 خاص، بصمة SHA-256 وتحدٍ قصير العمر). الاقتران الفعلي وبث الشاشة والتحكم لم تُنفّذ بعد.
 - **Local-first storage foundation:** أضيف مخزن Windows محلي ونسخ احتياطية دورية كأساس؛ لم يتم ربط سجل المحادثات والمشاريع والمهام به بعد.
 
 ## البنية
@@ -30,6 +31,8 @@ REDRO FORGE يحوّل الطلبات الطبيعية إلى عمل برمجي 
 - `server/ai-efficiency.js`: cache دقيق محدود العمر، حدود توكنات الإخراج، وتكامل Langfuse الاختياري.
 - `server/desktop-agent.js`: خدمة محلية على جهاز المستخدم.
 - `companion/RedroForge.Companion/`: تطبيق Windows Native Companion التأسيسي ومخزن البيانات المحلي.
+- `android/`: تطبيق Android أصلي وقارئ QR محلي.
+- `.github/workflows/android-client.yml`: بناء APK تلقائياً وحفظه كـ GitHub Actions artifact.
 - `docs/DESKTOP-CONTROL-ROADMAP.md`: مراحل التحكم الآمن بسطح المكتب.
 - `docs/AI-ORCHESTRATION.md`: تفاصيل تدفق الأدوات وحدود التنفيذ.
 
@@ -50,6 +53,10 @@ dotnet build .\\companion\\RedroForge.Companion\\RedroForge.Companion.csproj
 ```
 
 التطبيق يعمل بمستوى صلاحيات المستخدم الحالي (`asInvoker`) ولا يطلب صلاحيات Administrator. تم التحقق من بناء Windows Companion وتشغيل 23 اختباراً آلياً للمضيف المحلي وخدمات حماية الاقتران بنجاح عبر [GitHub Actions](https://github.com/mhamedshasho/Redro-Forge/actions/runs/46655688718). هذا لا يعني أن الاقتران الآمن أو بث الشاشة أو التحكم بالهاتف والكمبيوتر أصبح جاهزاً؛ لم تُنفّذ بعد اختبارات اتصال فعلية بين Windows وAndroid على شبكة Wi-Fi.
+
+## بناء تطبيق Android
+
+يُبنى التطبيق عبر GitHub Actions من سير العمل [Redro Forge Android Client](https://github.com/mhamedshasho/Redro-Forge/actions/workflows/android-client.yml). بعد نجاح البناء، نزّل artifact باسم `Redro-Forge-Android-debug` من صفحة تشغيل workflow. هذه نسخة Debug للاختبار وليست إصداراً موقعاً للنشر. التطبيق الحالي يفحص QR فقط؛ لا يدّعي أن الاقتران أو التحكم يعملان قبل تنفيذ واختبار نقطة TLS المحلية على Windows.
 
 ## توجيه نماذج الذكاء الاصطناعي
 
