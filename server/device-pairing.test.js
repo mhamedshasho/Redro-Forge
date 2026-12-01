@@ -40,3 +40,29 @@ test("pairing status rejects an incorrect polling secret", () => {
 test("pairing rejects malformed codes", () => {
   assert.throws(() => claimDevicePairing("123"), /8-digit/);
 });
+
+test("device names are bounded and empty names use the safe default", () => {
+  const longName = "X".repeat(120);
+  const started = startDevicePairing(longName);
+  const claimed = claimDevicePairing(started.code);
+  assert.equal(claimed.deviceName.length, 80);
+
+  const fallback = startDevicePairing("   ");
+  const fallbackClaim = claimDevicePairing(fallback.code);
+  assert.equal(fallbackClaim.deviceName, "Windows PC");
+});
+
+test("device tokens are role-scoped and malformed tokens are rejected", () => {
+  const started = startDevicePairing("Role test PC");
+  const claimed = claimDevicePairing(started.code);
+  const pc = getPairingStatus(started.pairingId, started.pollSecret);
+
+  assert.equal(verifyDeviceToken(claimed.phoneToken).role, "phone");
+  assert.equal(verifyDeviceToken(pc.deviceToken).role, "pc");
+  assert.equal(verifyDeviceToken("short-token"), null);
+  assert.equal(verifyDeviceToken("x".repeat(300)), null);
+
+  assert.equal(revokeDeviceToken(claimed.phoneToken).revoked, true);
+  assert.equal(verifyDeviceToken(claimed.phoneToken), null);
+  assert.equal(verifyDeviceToken(pc.deviceToken), null);
+});
