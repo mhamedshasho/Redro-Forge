@@ -111,7 +111,7 @@ begin
   if v_pair.pc_token_delivered_at is not null or v_pair.pc_token_ciphertext is null then
     raise exception 'PC credential was already delivered';
   end if;
-  update public.forge_pairings
+  update public.forge_device_pairings
   set pc_token_delivered_at = now(), pc_token_ciphertext = null
   where id = p_pairing_id;
   return jsonb_build_object('ok', true, 'status', 'paired', 'device_id', v_pair.device_id, 'pc_token_ciphertext', v_pair.pc_token_ciphertext);
