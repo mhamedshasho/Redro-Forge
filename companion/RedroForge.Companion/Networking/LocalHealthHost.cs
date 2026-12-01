@@ -100,24 +100,27 @@ public sealed class LocalHealthHost : IAsyncDisposable
     private static async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
     {
         var stream = client.GetStream();
-        var requestLine = new StringBuilder(128);
+        var requestHead = new StringBuilder(512);
         var one = new byte[1];
-        var lineEnded = false;
+        var headerEnded = false;
 
-        while (requestLine.Length < 2048)
+        while (requestHead.Length < 8192)
         {
             var count = await stream.ReadAsync(one, cancellationToken);
             if (count == 0) return;
-            if (one[0] == (byte)'\n')
+
+            requestHead.Append((char)one[0]);
+            if (requestHead.Length >= 4 &&
+                requestHead.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
             {
-                lineEnded = true;
+                headerEnded = true;
                 break;
             }
-            if (one[0] != (byte)'\r') requestLine.Append((char)one[0]);
         }
 
-        var parts = requestLine.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var ok = lineEnded && parts.Length == 3 && parts[0] == "GET" &&
+        var requestLines = requestHead.ToString().Split("\r\n", StringSplitOptions.None);
+        var parts = requestLines[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var ok = headerEnded && parts.Length == 3 && parts[0] == "GET" &&
                  parts[1] == "/health" &&
                  parts[2].StartsWith("HTTP/1.", StringComparison.Ordinal);
         var body = ok
