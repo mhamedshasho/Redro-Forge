@@ -82,3 +82,12 @@ The Companion workflow now also compiles a per-user Windows installer using Inno
 - It does not configure automatic startup or establish a phone connection.
 
 The installer is not code-signed yet. Windows SmartScreen may show an unknown-publisher warning. Verify that the download comes from this repository's Actions artifact before running it. The installer only packages the current Companion foundation; remote phone pairing/control is not implemented.
+
+### External workspace backup controls
+
+The Windows Companion UI now provides explicit JSON backup export and restore actions.
+
+- Export writes a copy of the current Companion workspace.json to a user-selected location.
+- Restore validates the Redro Forge envelope (format, version, and non-null data) before replacing the active workspace.
+- Restore asks for confirmation and creates a safety copy of the current workspace first.
+- These controls apply only to the Companion local workspace file. They do not yet import/export PWA browser projects, chat transcripts, or browser storage.
