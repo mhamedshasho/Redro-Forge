@@ -34,6 +34,19 @@ A browser PWA cannot safely implement arbitrary certificate pinning for a self-s
 
 For the first secure local-control release, evaluate a native Android client (or a trusted native shell with a documented certificate-pinning implementation) paired with a Windows Companion TLS endpoint. If the PWA remains the client, use a browser-supported, publicly trusted TLS design and document its actual network requirements; do not claim that a self-signed certificate is transparently trusted.
 
+### Phase L2 — selected TLS architecture
+
+The local-control phone client will be a **native Android application**. The existing PWA can remain the AI/workspace interface, but it will not be used as the security boundary for a self-signed LAN endpoint: browser JavaScript cannot provide the required per-device certificate pinning safely.
+
+- Windows Companion will create a per-install ECDSA P-256 TLS server certificate with a Subject Alternative Name for the explicitly selected private LAN IP. The private key remains on Windows and is protected by the Windows user certificate store/DPAPI.
+- The Android app will establish TLS using a narrowly scoped trust decision anchored to the certificate/public-key fingerprint shown in the Companion's QR code. It must validate certificate validity and the selected endpoint identity; it must not disable normal certificate checks globally or accept arbitrary certificates.
+- The QR payload may contain only a protocol version, HTTPS endpoint, certificate/public-key fingerprint, and a cryptographically random short-lived pairing challenge with an expiry. It must never contain a bearer token, refresh token, password, or reusable credential.
+- Pairing redemption and subsequent authenticated sessions use HTTPS and WSS only. There is no HTTP fallback for pairing or control.
+- The existing `OneTimePairingCodeService` is a building block: it currently creates an eight-digit code, expires it after two minutes, allows five failed attempts, hashes it with a per-code salt, compares hashes in constant time, and supports revocation. It is not connected to a network endpoint yet; L2 must add endpoint-level/IP rate limits, challenge binding, replay prevention, and device identity binding before exposure.
+- After approval, Windows credentials remain DPAPI-protected and Android credentials are stored in Android Keystore. Viewing, input control, and power actions remain independent capability grants.
+
+**Status:** this is the selected design, not an implemented TLS pairing feature. The current HTTP `/health` listener remains diagnostic-only and must not carry the QR challenge, codes, credentials, or session messages.
+
 ## Network restrictions
 
 - No router port forwarding.
