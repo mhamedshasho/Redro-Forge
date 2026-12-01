@@ -616,18 +616,42 @@ function speakAnswer(value, force = false) {
   const spokenText = cleanSpeechText(value);
   if (!spokenText) return;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(spokenText);
   const voices = window.speechSynthesis.getVoices();
   const preferred = ["ar-SY", "ar-LB", "ar-JO", "ar-PS", "ar-IQ", "ar"];
-  utterance.voice = preferred.map((lang) => voices.find((voice) => voice.lang.toLowerCase().startsWith(lang.toLowerCase()))).find(Boolean) ||
+  const selectedVoice = preferred.map((lang) => voices.find((voice) => voice.lang.toLowerCase().startsWith(lang.toLowerCase()))).find(Boolean) ||
     voices.find((voice) => /^ar([_-]|$)/i.test(voice.lang)) || null;
-  utterance.lang = utterance.voice?.lang || "ar-SY";
-  utterance.rate = 0.94;
-  utterance.pitch = 1;
-  utterance.onstart = () => setVoiceStatus("جارٍ قراءة الإجابة صوتياً");
-  utterance.onend = () => setVoiceStatus(voiceInputActive ? "الميكروفون يستمع..." : "جاهز للاستماع والكتابة");
-  utterance.onerror = () => setVoiceStatus("تعذّرت القراءة الصوتية؛ يمكنك استخدام زر الاستماع مجدداً");
-  window.speechSynthesis.speak(utterance);
+  const chunks = [];
+  let remaining = spokenText;
+  while (remaining.length > 240) {
+    let splitAt = remaining.lastIndexOf(" ", 240);
+    const sentenceEnd = Math.max(
+      remaining.lastIndexOf("۔", 240),
+      remaining.lastIndexOf(".", 240),
+      remaining.lastIndexOf("؟", 240),
+      remaining.lastIndexOf("!", 240),
+      remaining.lastIndexOf("،", 240)
+    );
+    if (sentenceEnd > 100) splitAt = sentenceEnd + 1;
+    if (splitAt < 80) splitAt = 240;
+    chunks.push(remaining.slice(0, splitAt).trim());
+    remaining = remaining.slice(splitAt).trim();
+  }
+  if (remaining) chunks.push(remaining);
+  chunks.forEach((chunk, index) => {
+    const utterance = new SpeechSynthesisUtterance(chunk);
+    utterance.voice = selectedVoice;
+    utterance.lang = selectedVoice?.lang || "ar-SY";
+    utterance.rate = 0.94;
+    utterance.pitch = 1;
+    utterance.onstart = () => {
+      if (index === 0) setVoiceStatus("جارٍ قراءة الإجابة صوتياً");
+    };
+    utterance.onend = () => {
+      if (index === chunks.length - 1) setVoiceStatus(voiceInputActive ? "الميكروفون يستمع..." : "جاهز للاستماع والكتابة");
+    };
+    utterance.onerror = () => setVoiceStatus("تعذّرت القراءة الصوتية؛ يمكنك استخدام زر الاستماع مجدداً");
+    window.speechSynthesis.speak(utterance);
+  });
 }
 
 function stopVoice() {
