@@ -6,6 +6,7 @@ on:
       - "server/device-pairing.js"
       - "server/server.js"
       - "server/device-pairing.test.js"
+      - "app.js"
       - ".github/workflows/device-pairing-tests.yml"
   pull_request:
     paths:
@@ -26,4 +27,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - run: node --check app.js
       - run: node --test server/device-pairing.test.js
