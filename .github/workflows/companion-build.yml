@@ -1,0 +1,37 @@
+name: Redro Forge Companion Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "companion/RedroForge.Companion/**"
+      - ".github/workflows/companion-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-companion:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore companion/RedroForge.Companion/RedroForge.Companion.csproj
+
+      - name: Build
+        run: dotnet publish companion/RedroForge.Companion/RedroForge.Companion.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/RedroForge-Companion-win-x64
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: RedroForge-Companion-win-x64
+          path: artifacts/RedroForge-Companion-win-x64/
+          if-no-files-found: error
+          retention-days: 14
