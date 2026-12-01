@@ -8,6 +8,12 @@ public sealed class OneTimePairingCodeService
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
     private const int MaximumAttempts = 5;
     private readonly object _sync = new();
+    private readonly TimeProvider _timeProvider;
+
+    public OneTimePairingCodeService(TimeProvider? timeProvider = null)
+    {
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
     private byte[]? _salt;
     private byte[]? _hash;
     private DateTimeOffset _expiresAt;
@@ -24,7 +30,7 @@ public sealed class OneTimePairingCodeService
             ClearUnsafe();
             _salt = salt;
             _hash = hash;
-            _expiresAt = DateTimeOffset.UtcNow.Add(Lifetime);
+            _expiresAt = _timeProvider.GetUtcNow().Add(Lifetime);
             _failedAttempts = 0;
         }
 
@@ -37,7 +43,7 @@ public sealed class OneTimePairingCodeService
         {
             if (_salt is null || _hash is null) return false;
 
-            if (DateTimeOffset.UtcNow >= _expiresAt || _failedAttempts >= MaximumAttempts)
+            if (_timeProvider.GetUtcNow() >= _expiresAt || _failedAttempts >= MaximumAttempts)
             {
                 ClearUnsafe();
                 return false;
