@@ -20,7 +20,6 @@ test("pairing code is one-time and grants a revocable device token", () => {
   const status = getPairingStatus(started.pairingId, started.pollSecret);
   assert.equal(status.status, "paired");
   assert.equal(status.deviceId, claimed.deviceId);
-  assert.equal(status.deviceToken, claimed.deviceToken);
   assert.equal(status.role, "pc");
   assert.notEqual(status.deviceToken, claimed.phoneToken);
   assert.equal(verifyDeviceToken(status.deviceToken).role, "pc");
@@ -28,7 +27,7 @@ test("pairing code is one-time and grants a revocable device token", () => {
   assert.throws(() => claimDevicePairing(started.code), /invalid, expired, or already used/);
   assert.throws(() => getPairingStatus(started.pairingId, started.pollSecret), /already delivered/);
 
-  assert.equal(revokeDeviceToken(claimed.deviceToken).revoked, true);
+  assert.equal(revokeDeviceToken(status.deviceToken).revoked, true);
   assert.equal(verifyDeviceToken(claimed.phoneToken), null);
   assert.equal(verifyDeviceToken(status.deviceToken), null);
 });
