@@ -35,6 +35,9 @@ public sealed class LocalHealthHostTests
     [InlineData("GET /pair HTTP/1.1")]
     [InlineData("POST /health HTTP/1.1")]
     [InlineData("DELETE /health HTTP/1.1")]
+    [InlineData("BAD")]
+    [InlineData("GET /health")]
+    [InlineData("GET /health HTTP/2.0")]
     public async Task NonHealthOrNonGetRequests_AreRejected(string requestLine)
     {
         await using var host = await StartHostAsync();
