@@ -49,7 +49,7 @@ CorelDRAW والتطبيقات الإبداعية ستعمل عبر Windows Comp
 dotnet build .\\companion\\RedroForge.Companion\\RedroForge.Companion.csproj
 ```
 
-التطبيق يعمل بمستوى صلاحيات المستخدم الحالي (`asInvoker`) ولا يطلب صلاحيات Administrator. لم يتم تنفيذ أو التحقق من عملية البناء على Windows ضمن هذه التعديلات.
+التطبيق يعمل بمستوى صلاحيات المستخدم الحالي (`asInvoker`) ولا يطلب صلاحيات Administrator. تم التحقق من بناء Windows Companion وتشغيل 13 اختباراً آلياً للمضيف المحلي بنجاح عبر [GitHub Actions](https://github.com/mhamedshasho/Redro-Forge/actions/runs/46654797367). هذا لا يعني أن الاقتران الآمن أو بث الشاشة أو التحكم بالهاتف والكمبيوتر أصبح جاهزاً؛ لم تُنفّذ بعد اختبارات اتصال فعلية بين Windows وAndroid على شبكة Wi-Fi.
 
 ## توجيه نماذج الذكاء الاصطناعي
 
