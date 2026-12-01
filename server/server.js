@@ -7,13 +7,13 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { modelCandidates, isRetryableModelError } from "./model-router.js";
 import { getCachedResponse, setCachedResponse, sendLangfuseTrace, tokenBudgetForTask } from "./ai-efficiency.js";
-import { startDevicePairing, claimDevicePairing, getPairingStatus, verifyDeviceToken, revokeDeviceToken, getPairingStats } from "./device-pairing.js";
+import { startDevicePairing, claimDevicePairing, getPairingStatus, verifyDeviceToken, revokeDeviceToken, getPairingStats, isDevicePairingEnabled } from "./device-pairing.js";
 
 const execFileAsync = promisify(execFile);
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(serverDir, "..");
 const env = process.env;
-const devicePairingEnabled = env.NODE_ENV !== "production";
+const devicePairingEnabled = isDevicePairingEnabled(env.NODE_ENV);
 const host = env.HOST || "0.0.0.0";
 const port = Number(env.PORT || env.FORGE_PORT || 3000);
 const requestTimeoutMs = Math.min(Math.max(Number(env.FORGE_REQUEST_TIMEOUT_MS || 60000), 10000), 120000);
