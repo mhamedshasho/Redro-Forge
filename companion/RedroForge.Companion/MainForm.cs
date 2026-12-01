@@ -19,7 +19,7 @@ public sealed class MainForm : Form
         Text = "REDRO FORGE · Companion";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(520, 440);
-        Size = new Size(620, 500);
+        Size = new Size(660, 570);
         BackColor = Color.FromArgb(17, 17, 20);
         ForeColor = Color.FromArgb(245, 245, 247);
         Font = new Font("Segoe UI", 10F);
@@ -88,7 +88,7 @@ public sealed class MainForm : Form
         var openStorageButton = new Button
         {
             Text = "فتح مجلد بيانات Redro Forge",
-            Location = new Point(28, 334),
+            Location = new Point(28, 390),
             Size = new Size(270, 38),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(48, 48, 56),
@@ -114,10 +114,79 @@ public sealed class MainForm : Form
             }
         };
 
+
+        var exportBackupButton = new Button
+        {
+            Text = "تصدير نسخة احتياطية",
+            Location = new Point(28, 334),
+            Size = new Size(270, 38),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(48, 48, 56),
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand
+        };
+        exportBackupButton.FlatAppearance.BorderColor = Color.FromArgb(75, 75, 85);
+        exportBackupButton.Click += async (_, _) =>
+        {
+            using var dialog = new SaveFileDialog
+            {
+                Title = "حفظ نسخة Redro Forge الاحتياطية",
+                Filter = "Redro Forge backup (*.json)|*.json",
+                FileName = "redro-forge-workspace-backup.json",
+                AddExtension = true,
+                DefaultExt = "json"
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                await _workspaceStore.ExportToFileAsync(dialog.FileName);
+                MessageBox.Show(this, "تم تصدير بيانات Companion المحلية. هذه النسخة لا تتضمن بيانات المتصفح أو سجل PWA بعد.", "اكتمل التصدير", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "تعذّر تصدير النسخة", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        };
+
+        var restoreBackupButton = new Button
+        {
+            Text = "استعادة نسخة احتياطية",
+            Location = new Point(310, 334),
+            Size = new Size(266, 38),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(68, 43, 48),
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand
+        };
+        restoreBackupButton.FlatAppearance.BorderColor = Color.FromArgb(115, 65, 73);
+        restoreBackupButton.Click += async (_, _) =>
+        {
+            using var dialog = new OpenFileDialog
+            {
+                Title = "اختر نسخة Redro Forge الاحتياطية",
+                Filter = "Redro Forge backup (*.json)|*.json|JSON files (*.json)|*.json",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            var confirm = MessageBox.Show(this, "سيتم استبدال مساحة Companion الحالية بالنسخة المختارة. سيُنشأ حفظ أمان للبيانات الحالية قبل الاستعادة. هل تريد المتابعة؟", "تأكيد الاستعادة", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (confirm != DialogResult.Yes) return;
+            try
+            {
+                await _workspaceStore.RestoreFromFileAsync(dialog.FileName);
+                await RefreshStorageStatusAsync();
+                MessageBox.Show(this, "تمت استعادة مساحة Companion المحلية بنجاح.", "اكتملت الاستعادة", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "تعذّرت الاستعادة", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        };
+
         _stopButton = new Button
         {
             Text = "إيقاف الجلسات وإغلاق Companion",
-            Location = new Point(28, 390),
+            Location = new Point(28, 446),
             Size = new Size(270, 42),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(145, 35, 43),
@@ -137,10 +206,10 @@ public sealed class MainForm : Form
             Text = "Foundation build · لا توجد جلسات تحكم نشطة",
             ForeColor = Color.FromArgb(130, 130, 140),
             AutoSize = true,
-            Location = new Point(28, 450)
+            Location = new Point(28, 505)
         };
 
-        Controls.AddRange([header, subtitle, panel, _storageStatus, openStorageButton, _stopButton, footer]);
+        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, openStorageButton, _stopButton, footer]);
         Shown += async (_, _) => await RefreshStorageStatusAsync();
     }
 
