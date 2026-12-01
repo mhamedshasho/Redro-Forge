@@ -1,0 +1,250 @@
+package com.redro.forge
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.barcode.BarcodeScanner
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import org.json.JSONObject
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.URI
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var preview: PreviewView
+    private lateinit var status: TextView
+    private lateinit var details: TextView
+    private lateinit var cameraExecutor: ExecutorService
+    private lateinit var scanner: BarcodeScanner
+    private val processing = AtomicBoolean(false)
+    private var acceptedPairing: LocalPairingQr? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(17, 17, 20)
+        window.navigationBarColor = Color.rgb(17, 17, 20)
+        cameraExecutor = Executors.newSingleThreadExecutor()
+        scanner = BarcodeScanning.getClient()
+        buildInterface()
+        if (hasCameraPermission()) startCamera() else requestCameraPermission()
+    }
+
+    private fun buildInterface() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(28), dp(22), dp(18))
+            setBackgroundColor(Color.rgb(17, 17, 20))
+        }
+
+        val brand = TextView(this).apply {
+            text = "REDRO FORGE"
+            textSize = 25f
+            setTextColor(Color.rgb(239, 55, 66))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+
+        val heading = TextView(this).apply {
+            text = "Connect your Windows PC"
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(8), 0, dp(4))
+        }
+
+        val subtitle = TextView(this).apply {
+            text = "Local Wi-Fi pairing · Scan the QR code shown by Redro Forge Companion."
+            textSize = 14f
+            setTextColor(Color.LTGRAY)
+        }
+
+        preview = PreviewView(this).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+
+        status = TextView(this).apply {
+            text = "Waiting for camera permission…"
+            textSize = 15f
+            setTextColor(Color.rgb(255, 190, 95))
+            setPadding(0, dp(14), 0, dp(8))
+        }
+
+        details = TextView(this).apply {
+            text = "No PC is paired. This build validates the local pairing QR only. It does not yet create a network session or control the PC."
+            textSize = 13f
+            setTextColor(Color.rgb(190, 190, 200))
+        }
+
+        val rescan = Button(this).apply {
+            text = "Scan again"
+            setOnClickListener {
+                acceptedPairing = null
+                status.text = "Scanning for a Redro Forge QR code…"
+                details.text = "Keep the PC and phone on the same private Wi-Fi network."
+            }
+        }
+
+        root.addView(brand)
+        root.addView(heading)
+        root.addView(subtitle)
+        root.addView(preview, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(330)
+        ).apply { topMargin = dp(18) })
+        root.addView(status)
+        root.addView(details, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(rescan)
+        setContentView(root)
+    }
+
+    private fun startCamera() {
+        val providerFuture = ProcessCameraProvider.getInstance(this)
+        providerFuture.addListener({
+            val provider = providerFuture.get()
+            val analysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+
+            analysis.setAnalyzer(cameraExecutor) { proxy ->
+                val mediaImage = proxy.image
+                if (mediaImage == null || acceptedPairing != null || !processing.compareAndSet(false, true)) {
+                    proxy.close()
+                    return@setAnalyzer
+                }
+
+                val image = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
+                scanner.process(image)
+                    .addOnSuccessListener { barcodes ->
+                        val raw = barcodes.firstOrNull { it.format == Barcode.FORMAT_QR_CODE }?.rawValue
+                        if (!raw.isNullOrBlank() && acceptedPairing == null) {
+                            val result = validatePairingQr(raw)
+                            runOnUiThread {
+                                if (result.isSuccess) {
+                                    acceptedPairing = result.getOrNull()
+                                    status.text = "QR format verified"
+                                    status.setTextColor(Color.rgb(120, 205, 145))
+                                    val pairing = acceptedPairing!!
+                                    details.text = "PC endpoint: ${pairing.endpoint}\nCertificate fingerprint: ${pairing.fingerprint}\nChallenge: verified\n\nThe QR is structurally valid. Secure TLS pairing will be enabled after the Windows local TLS endpoint is implemented."
+                                } else {
+                                    status.text = "QR code not accepted"
+                                    status.setTextColor(Color.rgb(255, 150, 150))
+                                    details.text = result.exceptionOrNull()?.message ?: "Invalid pairing QR."
+                                }
+                            }
+                        }
+                    }
+                    .addOnCompleteListener {
+                        proxy.close()
+                        processing.set(false)
+                    }
+            }
+
+            try {
+                provider.unbindAll()
+                provider.bindToLifecycle(
+                    this,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    analysis
+                )
+                status.text = "Scanning for a Redro Forge QR code…"
+            } catch (error: Exception) {
+                status.text = "Camera could not start"
+                details.text = error.message ?: "Camera unavailable."
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun validatePairingQr(raw: String): Result<LocalPairingQr> = runCatching {
+        require(raw.length <= 4096) { "QR payload is too large." }
+        val json = JSONObject(raw)
+        require(json.optInt("v", -1) == 1) { "Unsupported pairing protocol version." }
+
+        val endpointText = json.getString("endpoint")
+        val uri = URI(endpointText)
+        require(uri.scheme.equals("https", true)) { "Only HTTPS local endpoints are accepted." }
+        require(uri.userInfo == null && uri.fragment == null) { "Endpoint contains unsupported URL fields." }
+        require(uri.host != null && isPrivateIpv4(uri.host)) { "The endpoint must use a private IPv4 LAN address." }
+        require(uri.port in 1..65535) { "A valid explicit local port is required." }
+
+        val fingerprint = json.getString("fingerprint").replace(":", "").lowercase()
+        require(fingerprint.matches(Regex("^[a-f0-9]{64}$"))) { "Certificate fingerprint must be SHA-256." }
+
+        val challenge = json.getString("challenge")
+        require(challenge.length in 32..128 && challenge.matches(Regex("^[A-Za-z0-9_-]+$"))) {
+            "Pairing challenge format is invalid."
+        }
+
+        val expiresAt = json.getLong("expiresAt")
+        val expiryMillis = if (expiresAt < 10_000_000_000L) expiresAt * 1000 else expiresAt
+        require(expiryMillis > System.currentTimeMillis()) { "This pairing QR has expired." }
+        require(expiryMillis - System.currentTimeMillis() <= 5 * 60 * 1000) {
+            "Pairing QR lifetime exceeds the allowed limit."
+        }
+
+        LocalPairingQr(uri.toString(), fingerprint, challenge, expiryMillis)
+    }
+
+    private fun isPrivateIpv4(host: String): Boolean {
+        val address = InetAddress.getByName(host)
+        if (address !is Inet4Address) return false
+        val bytes = address.address.map { it.toInt() and 0xff }
+        return bytes[0] == 10 ||
+            (bytes[0] == 172 && bytes[1] in 16..31) ||
+            (bytes[0] == 192 && bytes[1] == 168)
+    }
+
+    private fun hasCameraPermission() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestCameraPermission() {
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), CAMERA_REQUEST)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CAMERA_REQUEST) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startCamera()
+            else {
+                status.text = "Camera permission is required to scan the PC QR code."
+                details.text = "Enable camera permission in Android settings and reopen Redro Forge."
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        cameraExecutor.shutdown()
+        scanner.close()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private data class LocalPairingQr(
+        val endpoint: String,
+        val fingerprint: String,
+        val challenge: String,
+        val expiresAt: Long
+    )
+
+    companion object {
+        private const val CAMERA_REQUEST = 4102
+    }
+}
