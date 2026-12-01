@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
@@ -119,6 +120,9 @@ class MainActivity : AppCompatActivity() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             val provider = providerFuture.get()
+            val cameraPreview = Preview.Builder().build().also {
+                it.surfaceProvider = preview.surfaceProvider
+            }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
@@ -162,6 +166,7 @@ class MainActivity : AppCompatActivity() {
                 provider.bindToLifecycle(
                     this,
                     CameraSelector.DEFAULT_BACK_CAMERA,
+                    cameraPreview,
                     analysis
                 )
                 status.text = "Scanning for a Redro Forge QR code…"
@@ -203,6 +208,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isPrivateIpv4(host: String): Boolean {
+        if (!host.matches(Regex("^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$"))) return false
         val address = InetAddress.getByName(host)
         if (address !is Inet4Address) return false
         val bytes = address.address.map { it.toInt() and 0xff }
