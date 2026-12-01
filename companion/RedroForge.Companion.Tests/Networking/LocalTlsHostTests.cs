@@ -1,0 +1,57 @@
+using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using RedroForge.Companion.Networking;
+
+namespace RedroForge.Companion.Tests.Networking;
+
+public sealed class LocalTlsHostTests
+{
+    [Fact]
+    public async Task PrivateLanHost_ServesHealthOnlyOverPinnedTls()
+    {
+        var address = LocalHealthHost.GetPrivateLanAddresses().FirstOrDefault();
+        if (address is null) return;
+
+        await using var host = await LocalTlsHost.StartAsync(address);
+        using var client = new TcpClient();
+        await client.ConnectAsync(host.Address, host.Port);
+
+        using var tls = new SslStream(client.GetStream(), false, (_, certificate, _, _) =>
+        {
+            if (certificate is null) return false;
+            var actual = Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData()));
+            return CryptographicOperations.FixedTimeEquals(
+                Encoding.ASCII.GetBytes(actual),
+                Encoding.ASCII.GetBytes(host.FingerprintSha256));
+        });
+
+        await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+        {
+            TargetHost = host.Address.ToString()
+        });
+
+        var request = Encoding.ASCII.GetBytes("GET /health HTTP/1.1\r\nHost: redro-forge\r\nConnection: close\r\n\r\n");
+        await tls.WriteAsync(request);
+        await tls.FlushAsync();
+
+        using var reader = new StreamReader(tls, Encoding.UTF8, leaveOpen: true);
+        var response = await reader.ReadToEndAsync();
+
+        Assert.Contains("200 OK", response);
+        Assert.Contains("secure-diagnostic-only", response);
+        Assert.DoesNotContain("pairing", response, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("8.8.8.8")]
+    [InlineData("169.254.1.1")]
+    public async Task Host_RejectsNonPrivateLanAddresses(string value)
+    {
+        var address = System.Net.IPAddress.Parse(value);
+        await Assert.ThrowsAsync<ArgumentException>(() => LocalTlsHost.StartAsync(address));
+    }
+}
