@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "companion/RedroForge.Companion/**"
+      - "companion/RedroForge.Companion.Tests/**"
       - ".github/workflows/windows-companion.yml"
   pull_request:
     paths:
