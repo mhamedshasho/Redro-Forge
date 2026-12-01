@@ -124,7 +124,7 @@ public sealed class LocalTlsHost : IAsyncDisposable
 
                 await HandleRequestAsync(tls, timeout.Token);
             }
-            catch (Exception ex) when (ex is IOException or SocketException or AuthenticationException or OperationCanceledException)
+            catch (Exception ex) when (ex is IOException or SocketException or AuthenticationException or OperationCanceledException or CryptographicException or ObjectDisposedException)
             {
             }
         }
