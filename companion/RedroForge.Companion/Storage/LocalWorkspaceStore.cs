@@ -102,19 +102,38 @@ public sealed class LocalWorkspaceStore
         {
             Directory.CreateDirectory(_root);
             var temporaryPath = _dataPath + ".restore.tmp";
-            await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true))
+            try
             {
-                var envelope = await JsonSerializer.DeserializeAsync<JsonDocument>(input, JsonOptions, cancellationToken);
-                if (envelope is null ||
-                    !envelope.RootElement.TryGetProperty("format", out var format) ||
-                    format.GetString() != "redro-forge-local" ||
-                    !envelope.RootElement.TryGetProperty("version", out var version) ||
-                    version.GetInt32() != 1)
-                    throw new InvalidDataException("Invalid Redro Forge backup.");
-            }
+                await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true))
+                {
+                    var envelope = await JsonSerializer.DeserializeAsync<JsonDocument>(input, JsonOptions, cancellationToken);
+                    if (envelope is null ||
+                        !envelope.RootElement.TryGetProperty("format", out var format) ||
+                        format.ValueKind != JsonValueKind.String ||
+                        format.GetString() != "redro-forge-local" ||
+                        !envelope.RootElement.TryGetProperty("version", out var version) ||
+                        !version.TryGetInt32(out var versionNumber) ||
+                        versionNumber != 1 ||
+                        !envelope.RootElement.TryGetProperty("data", out var data) ||
+                        data.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                        throw new InvalidDataException("Invalid Redro Forge backup.");
+                }
 
-            File.Copy(source, temporaryPath, true);
-            File.Move(temporaryPath, _dataPath, true);
+                if (File.Exists(_dataPath))
+                {
+                    Directory.CreateDirectory(_backupDirectory);
+                    var safetyCopy = "workspace-before-restore-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".json";
+                    File.Copy(_dataPath, Path.Combine(_backupDirectory, safetyCopy), false);
+                    PruneBackups(20);
+                }
+
+                File.Copy(source, temporaryPath, true);
+                File.Move(temporaryPath, _dataPath, true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+            }
         }
         finally
         {
