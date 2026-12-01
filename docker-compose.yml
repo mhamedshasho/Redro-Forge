@@ -1,0 +1,24 @@
+services:
+  redro-forge:
+    build: .
+    container_name: redro-forge
+    restart: unless-stopped
+    init: true
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      FORGE_DATA_DIR: /data
+      FORGE_PAIRING_ENCRYPTION_KEY: ${FORGE_PAIRING_ENCRYPTION_KEY:?Set FORGE_PAIRING_ENCRYPTION_KEY in the host environment}
+      FORGE_ALLOWED_ORIGINS: ${FORGE_ALLOWED_ORIGINS:-}
+    volumes:
+      - forge-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  forge-data:
