@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "companion/RedroForge.Companion/**"
+      - "companion/RedroForge.Companion.Tests/**"
       - ".github/workflows/windows-companion.yml"
   workflow_dispatch:
 
