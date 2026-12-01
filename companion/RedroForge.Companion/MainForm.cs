@@ -450,6 +450,48 @@ public sealed class MainForm : Form
         }
     }
 
+    private async Task ToggleTlsHostAsync()
+    {
+        if (_tlsHost is not null)
+        {
+            await _tlsHost.DisposeAsync();
+            _tlsHost = null;
+            _tlsStartButton.Text = "تشغيل HTTPS الآمن";
+            _tlsStatus.Text = "HTTPS متوقف · تم إغلاق مستمع TLS وحذف الشهادة المؤقتة من الذاكرة.";
+            return;
+        }
+
+        if (_lanAddress.SelectedItem is not string selected ||
+            !System.Net.IPAddress.TryParse(selected, out var address))
+        {
+            MessageBox.Show(this, "اختر عنوان شبكة محلية صالحاً أولاً.", "لا توجد شبكة محددة", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _tlsStartButton.Enabled = false;
+        try
+        {
+            _tlsHost = await LocalTlsHost.StartAsync(address, _formCancellation.Token);
+            _tlsStartButton.Text = "إيقاف HTTPS";
+            _tlsStatus.Text = $"HTTPS يعمل: {_tlsHost.HttpsUri}\nSHA-256: {_tlsHost.FingerprintSha256}\nتشخيص TLS فقط؛ لم يتم تفعيل الاقتران أو التحكم بعد.";
+            _tlsStatus.ForeColor = Color.FromArgb(120, 205, 145);
+        }
+        catch (Exception ex)
+        {
+            _tlsStatus.Text = "تعذّر تشغيل HTTPS: " + ex.Message;
+            _tlsStatus.ForeColor = Color.FromArgb(255, 135, 120);
+            if (_tlsHost is not null)
+            {
+                await _tlsHost.DisposeAsync();
+                _tlsHost = null;
+            }
+        }
+        finally
+        {
+            if (!IsDisposed) _tlsStartButton.Enabled = true;
+        }
+    }
+
     private async Task PairWithPhoneAsync()
     {
         if (!Uri.TryCreate(_serverUrl.Text.Trim(), UriKind.Absolute, out var serverUri) || serverUri.Scheme != Uri.UriSchemeHttps)
