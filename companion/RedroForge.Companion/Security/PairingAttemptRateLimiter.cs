@@ -8,7 +8,7 @@ public sealed class PairingAttemptRateLimiter
     private const int MaximumAttemptsPerAddress = 10;
     private const int MaximumTrackedAddresses = 256;
     private readonly object _sync = new();
-    private readonly Dictionary<IPAddress, Queue<DateTimeOffset>> _attempts = [];
+    private readonly Dictionary<IPAddress, Queue<DateTimeOffset>> _attempts = new();
     private readonly TimeProvider _timeProvider;
 
     public PairingAttemptRateLimiter(TimeProvider? timeProvider = null)
