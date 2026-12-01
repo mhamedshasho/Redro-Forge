@@ -142,7 +142,7 @@ async function importProjects(file) {
         chatTranscript = [...chatTranscript, ...importedChats].slice(-CHAT_TRANSCRIPT_LIMIT);
         saveChatTranscript();
         $("chatOutput").innerHTML = "";
-        chatTranscript.forEach((message) => addChatMessage(message.role, message.text, [], { persist: false }));
+        chatTranscript.forEach((message) => addChatMessage(message.role, message.text, [], { persist: false, speak: false }));
         chatHistory = chatTranscript.slice(-10).map((message) => ({ role: message.role, content: message.text }));
       }
     }
@@ -446,7 +446,7 @@ function addChatMessage(role, text, operations = [], options = {}) {
     chatTranscript.push({ role, text: String(text).slice(0, 12000), createdAt: new Date().toISOString() });
     saveChatTranscript();
   }
-  if (role !== "user" && voiceOutputEnabled) speakAnswer(text);
+  if (role !== "user" && voiceOutputEnabled && options.speak !== false) speakAnswer(text);
   article.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
