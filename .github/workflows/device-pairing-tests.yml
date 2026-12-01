@@ -6,6 +6,8 @@ on:
       - "server/device-pairing.js"
       - "server/server.js"
       - "server/device-pairing.test.js"
+      - "server/supabase-device-pairing-store.js"
+      - "server/supabase-device-pairing-store.test.js"
       - "app.js"
       - ".github/workflows/device-pairing-tests.yml"
   pull_request:
@@ -29,4 +31,6 @@ jobs:
         with:
           node-version: "22"
       - run: node --check app.js
-      - run: node --test server/device-pairing.test.js
+      - run: node --check server/server.js
+      - run: node --check server/supabase-device-pairing-store.js
+      - run: node --test server/device-pairing.test.js server/supabase-device-pairing-store.test.js
