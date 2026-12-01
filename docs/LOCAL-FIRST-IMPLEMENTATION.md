@@ -73,7 +73,8 @@ The local-control phone client will be a **native Android application**. The exi
 - [x] Make pairing-code expiry use an injectable `TimeProvider` for deterministic tests.
 - [x] Add automated tests for eight-digit format, two-minute expiry, single-use redemption, five failed attempts, explicit revocation, replacement of an older code, and concurrent redemption (exactly one successful consumer).
 - [ ] Connect the code service to the TLS pairing endpoint and bind redemption to the QR challenge and the requesting device identity.
-- [ ] Add per-IP/network rate limits and issue role-scoped credentials only after explicit PC approval.
+- [x] Add a bounded in-memory per-IP limiter (10 attempts per minute per address, up to 256 tracked addresses) with deterministic expiry and IPv4-mapped IPv6 tests; it is not wired to a network endpoint yet.
+- [ ] Wire the limiter and one-time code service into the TLS endpoint, bind redemption to the QR challenge and requesting device identity, and issue role-scoped credentials only after explicit PC approval.
 
 The code service remains an in-memory foundation. These tests do not mean that local pairing is available yet.
 
