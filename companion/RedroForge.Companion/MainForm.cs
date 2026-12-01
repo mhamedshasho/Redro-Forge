@@ -148,7 +148,7 @@ public sealed class MainForm : Form
     {
         try
         {
-            var data = await _workspaceStore.LoadAsync<JsonElement>();
+            var data = await _workspaceStore.LoadAsync<JsonElement?>();
             var backups = _workspaceStore.ListBackups().Count;
             _storageStatus.Text = data.HasValue
                 ? $"التخزين المحلي: جاهز · توجد بيانات محفوظة · النسخ الاحتياطية: {backups}"
