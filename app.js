@@ -366,6 +366,29 @@ function addChatMessage(role, text, operations = []) {
   body.className = "chat-message-body";
   body.textContent = text;
   article.append(heading, body);
+  if (role !== "user") {
+    const actions = document.createElement("div");
+    actions.className = "chat-message-actions";
+    const listen = document.createElement("button");
+    listen.type = "button";
+    listen.className = "message-action";
+    listen.textContent = "استمع للإجابة";
+    listen.addEventListener("click", () => speakAnswer(text, true));
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "message-action";
+    copy.textContent = "نسخ الرد";
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(String(text));
+        notify("تم نسخ الإجابة");
+      } catch {
+        notify("تعذّر النسخ؛ تحقق من صلاحية الحافظة في المتصفح.");
+      }
+    });
+    actions.append(listen, copy);
+    article.append(actions);
+  }
   if (Array.isArray(operations) && operations.length) {
     const trace = document.createElement("div");
     trace.className = "provider-results agent-trace";
@@ -556,62 +579,131 @@ const VOICE_OUTPUT_KEY = "redro-forge-voice-output-v1";
 let voiceOutputEnabled = localStorage.getItem(VOICE_OUTPUT_KEY) === "true";
 let speechRecognition = null;
 let voiceInputActive = false;
+let voiceBaseText = "";
+let voiceFinalText = "";
+
+function setVoiceStatus(message) {
+  const status = $("voiceStatus");
+  if (status) status.textContent = message;
+}
+
 function updateVoiceButtons() {
   $("voiceOutput").classList.toggle("voice-active", voiceOutputEnabled);
   $("voiceOutput").setAttribute("aria-pressed", String(voiceOutputEnabled));
   $("voiceOutput").textContent = voiceOutputEnabled ? "🔊" : "🔈";
   $("voiceInput").classList.toggle("voice-active", voiceInputActive);
   $("voiceInput").setAttribute("aria-pressed", String(voiceInputActive));
-  $("voiceInput").textContent = voiceInputActive ? "🎙️…" : "🎙️";
+  $("voiceInput").textContent = voiceInputActive ? "●" : "🎙️";
+  $("voiceInput").title = voiceInputActive ? "إيقاف الاستماع" : "بدء الإملاء الصوتي";
+  $("voiceOutput").title = voiceOutputEnabled ? "إيقاف القراءة التلقائية" : "تشغيل القراءة التلقائية";
 }
-function speakAnswer(text) {
-  if (!voiceOutputEnabled || !("speechSynthesis" in window) || !text) return;
+
+function cleanSpeechText(value) {
+  return String(value)
+    .replace(/\u0060{3}[\s\S]*?\u0060{3}/g, "تم إرفاق مقطع برمجي.")
+    .replace(/\u0060([^\u0060]+)\u0060/g, "$1")
+    .replace(/https?:\/\/\S+/g, "رابط")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[#*_>|~]/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 9000);
+}
+
+function speakAnswer(value, force = false) {
+  if ((!force && !voiceOutputEnabled) || !("speechSynthesis" in window)) return;
+  const spokenText = cleanSpeechText(value);
+  if (!spokenText) return;
   window.speechSynthesis.cancel();
-  const spokenText = String(text).replace(/```[\s\S]*?```/g, "تم إنشاء مقطع برمجي.").replace(/`([^`]+)`/g, "$1").replace(/[#*_>-]/g, " ").slice(0, 9000);
-  if (!spokenText.trim()) return;
   const utterance = new SpeechSynthesisUtterance(spokenText);
   const voices = window.speechSynthesis.getVoices();
-  utterance.voice = voices.find((voice) => /^ar-SY/i.test(voice.lang)) ||
-    voices.find((voice) => /^ar(-|_)/i.test(voice.lang));
+  const preferred = ["ar-SY", "ar-LB", "ar-JO", "ar-PS", "ar-IQ", "ar"];
+  utterance.voice = preferred.map((lang) => voices.find((voice) => voice.lang.toLowerCase().startsWith(lang.toLowerCase()))).find(Boolean) ||
+    voices.find((voice) => /^ar([_-]|$)/i.test(voice.lang)) || null;
   utterance.lang = utterance.voice?.lang || "ar-SY";
   utterance.rate = 0.94;
   utterance.pitch = 1;
+  utterance.onstart = () => setVoiceStatus("جارٍ قراءة الإجابة صوتياً");
+  utterance.onend = () => setVoiceStatus(voiceInputActive ? "الميكروفون يستمع..." : "جاهز للاستماع والكتابة");
+  utterance.onerror = () => setVoiceStatus("تعذّرت القراءة الصوتية؛ يمكنك استخدام زر الاستماع مجدداً");
   window.speechSynthesis.speak(utterance);
 }
+
 function stopVoice() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (speechRecognition && voiceInputActive) {
+    try { speechRecognition.stop(); } catch {}
+  }
+  setVoiceStatus("تم إيقاف الصوت");
 }
+
 function toggleVoiceOutput() {
   voiceOutputEnabled = !voiceOutputEnabled;
   localStorage.setItem(VOICE_OUTPUT_KEY, String(voiceOutputEnabled));
   if (!voiceOutputEnabled) stopVoice();
   updateVoiceButtons();
-  notify(voiceOutputEnabled ? "تم تشغيل قراءة الإجابات صوتياً" : "تم إيقاف الإجابة الصوتية");
+  notify(voiceOutputEnabled ? "تم تشغيل قراءة الإجابات تلقائياً" : "تم إيقاف القراءة التلقائية");
 }
+
 function toggleVoiceInput() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) {
-    notify("الإملاء الصوتي غير مدعوم في هذا المتصفح. جرّب Chrome.");
+    setVoiceStatus("الإملاء الصوتي غير مدعوم في هذا المتصفح");
+    notify("الإملاء الصوتي غير مدعوم هنا. جرّب متصفحاً يدعم Web Speech API.");
     return;
   }
   if (voiceInputActive && speechRecognition) {
     speechRecognition.stop();
     return;
   }
-  speechRecognition = new Recognition();
-  speechRecognition.lang = "ar-SY";
-  speechRecognition.continuous = false;
-  speechRecognition.interimResults = true;
-  let voiceBaseText = "";
-  speechRecognition.onstart = () => { voiceBaseText = $("promptInput").value.trim(); voiceInputActive = true; updateVoiceButtons(); };
-  speechRecognition.onresult = (event) => {
-    let transcript = "";
-    for (let i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript + " ";
-    $("promptInput").value = [voiceBaseText, transcript.trim()].filter(Boolean).join(" ");
-  };
-  speechRecognition.onerror = (event) => notify(event.error === "not-allowed" ? "اسمح باستخدام الميكروفون للإملاء الصوتي." : "تعذّر تشغيل الإملاء الصوتي.");
-  speechRecognition.onend = () => { voiceInputActive = false; updateVoiceButtons(); $("promptInput").focus(); };
-  try { speechRecognition.start(); } catch { notify("تعذّر بدء الميكروفون."); }
+  try {
+    speechRecognition = new Recognition();
+    speechRecognition.lang = "ar-SY";
+    speechRecognition.continuous = true;
+    speechRecognition.interimResults = true;
+    speechRecognition.maxAlternatives = 1;
+    voiceBaseText = $("promptInput").value.trim();
+    voiceFinalText = "";
+    speechRecognition.onstart = () => {
+      voiceInputActive = true;
+      updateVoiceButtons();
+      setVoiceStatus("الميكروفون يستمع... تحدث الآن");
+    };
+    speechRecognition.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0]?.transcript || "";
+        if (event.results[i].isFinal) voiceFinalText += transcript + " ";
+        else interim += transcript;
+      }
+      const combined = [voiceBaseText, voiceFinalText.trim(), interim.trim()].filter(Boolean).join(" ");
+      $("promptInput").value = combined;
+      setVoiceStatus(interim ? "أسمعك الآن..." : "تم التقاط الكلام؛ يمكنك متابعة الإملاء");
+    };
+    speechRecognition.onerror = (event) => {
+      const messages = {
+        "not-allowed": "اسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع",
+        "audio-capture": "لم يتم العثور على ميكروفون متاح",
+        "no-speech": "لم نلتقط كلاماً؛ حاول مجدداً",
+        "network": "خدمة التعرف الصوتي غير متاحة عبر الشبكة الحالية"
+      };
+      setVoiceStatus(messages[event.error] || "حدث خطأ أثناء الاستماع");
+      if (event.error === "not-allowed") notify(messages[event.error]);
+    };
+    speechRecognition.onend = () => {
+      voiceInputActive = false;
+      updateVoiceButtons();
+      setVoiceStatus("انتهى الاستماع؛ راجع النص ثم اضغط إرسال");
+      $("promptInput").focus();
+    };
+    speechRecognition.start();
+  } catch {
+    voiceInputActive = false;
+    updateVoiceButtons();
+    setVoiceStatus("تعذّر بدء الاستماع؛ تحقق من صلاحية الميكروفون");
+    notify("تعذّر بدء الميكروفون. تحقق من صلاحيات المتصفح.");
+  }
 }
 const textExtensions = ["txt", "md", "markdown", "json", "csv", "tsv", "html", "htm"];
 const imageExtensions = ["png", "jpg", "jpeg", "webp", "bmp", "gif", "avif"];
