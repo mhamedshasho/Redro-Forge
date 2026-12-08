@@ -135,6 +135,8 @@ public sealed class LocalTlsHost : IAsyncDisposable
             }
             catch (Exception ex) when (ex is IOException or SocketException or AuthenticationException or OperationCanceledException or CryptographicException or ObjectDisposedException)
             {
+                if (ex is not OperationCanceledException && ex is not ObjectDisposedException)
+                    Console.Error.WriteLine($"Redro Forge local TLS diagnostic: {ex.GetType().Name}: {ex.Message}");
             }
         }
     }
