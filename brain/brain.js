@@ -1,7 +1,7 @@
 import { rankSkills } from "./skill-loader.js";
 import { searchMemory } from "./memory.js";
 
-const greetings = /^(مرحبا|مرحباً|أهلا|اهلا|السلام عليكم|شلونك|كيفك|صباح الخير|مسا الخير|هاي|hello|hi)(?:\\s|!|،|$)/i;
+const greetings = /^(مرحبا|مرحباً|أهلا|اهلا|السلام عليكم|شلونك|كيفك|صباح الخير|مسا الخير|هاي|hello|hi)(?:\s|!|،|$)/i;
 
 export function answerLocally(message, skills) {
   const query = String(message || "").trim();
