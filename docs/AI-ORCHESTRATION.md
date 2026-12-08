@@ -129,3 +129,20 @@ LiteLLM is supported as an OpenAI-compatible upstream by setting `FORGE_LLM_BASE
 - `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`: optional Langfuse server-side credentials and endpoint.
 
 All of these are deployment-side settings. End users do not type API keys or provider settings into the Forge UI.
+
+
+## DeepSeek and other OpenAI-compatible providers
+
+The managed server accepts a provider base URL and private API key through server-side environment variables:
+
+- `FORGE_LLM_BASE_URL=https://api.deepseek.com`
+- `FORGE_LLM_API_KEY=<private key>`
+- `FORGE_DEFAULT_MODEL=deepseek-chat`
+- Optional per-task model names: `FORGE_MODEL_CODE`, `FORGE_MODEL_REASONING`, `FORGE_MODEL_DOCUMENT`, and `FORGE_MODEL_FAST`.
+- `FORGE_MODEL_FALLBACKS`: comma-separated fallback model IDs.
+
+The server appends `/v1/chat/completions` to the base URL. Choose a model ID currently available to the provider account and verify that it supports OpenAI-style tool calling. The sample model ID is a starting preset, not a guarantee of current availability.
+
+The browser stores only the API server origin, not the provider key. Set the server origin in the Forge workspace connection card. For GitHub Pages, the API server must be reachable over HTTPS and must allow `https://mhamedshasho.github.io` in `FORGE_ALLOWED_ORIGINS`.
+
+A provider key may incur usage charges. No unlimited free API quota is promised. The model receives relevant tool results from the repository workspace as needed; it is not automatically sent the entire repository in every request. It can inspect, search, read, write, and check files through the server tools. Changes affect only the server's working copy and are not automatically committed or pushed to GitHub.
