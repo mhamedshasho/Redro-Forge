@@ -817,6 +817,7 @@ function acceptConvertFile(file) {
     setConverterStatus("الحد الأقصى لحجم الملف 50 ميغابايت.", true);
     return;
   }
+  const ext = fileExtension(file.name);
   const targets = converterTargets(file);
   if (!targets.length) {
     const isPdf = ext === "pdf" || file.type === "application/pdf";
