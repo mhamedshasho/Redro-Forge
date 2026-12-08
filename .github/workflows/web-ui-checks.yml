@@ -8,6 +8,7 @@ on:
       - "styles.css"
       - "sw.js"
       - "file-studio.js"
+      - "image-studio.js"
       - "brain/**"
       - "skills/**"
       - ".github/workflows/web-ui-checks.yml"
