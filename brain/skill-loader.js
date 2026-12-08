@@ -16,7 +16,7 @@ function parseSkill(markdown, source, imported = false) {
     id: source,
     title,
     description,
-    content: text.slice(0, 60000),
+    content: text.slice(0, 40000),
     imported,
     source
   };
@@ -36,7 +36,7 @@ export async function loadBuiltinSkills() {
 }
 
 export function parseImportedSkill(file, markdown) {
-  return parseSkill(markdown, "import:" + file.name + ":" + file.size, true);
+  return parseSkill(markdown, "import:" + file.name + ":" + file.size + ":" + (file.lastModified || 0), true);
 }
 
 function tokens(value) {
