@@ -2,6 +2,12 @@ name: Redro Forge Companion Build
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "companion/RedroForge.Companion/**"
+      - "companion/RedroForge.Companion.Tests/**"
+      - ".github/installer/**"
+      - ".github/workflows/companion-build.yml"
   push:
     paths:
       - "companion/RedroForge.Companion/**"
@@ -27,31 +33,47 @@ jobs:
       - name: Restore
         run: dotnet restore companion/RedroForge.Companion/RedroForge.Companion.csproj
 
-      - name: Test local host
+      - name: Run Companion tests
         run: dotnet test companion/RedroForge.Companion.Tests/RedroForge.Companion.Tests.csproj --configuration Release
 
-      - name: Build
-        run: dotnet publish companion/RedroForge.Companion/RedroForge.Companion.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/RedroForge-Companion-win-x64
+      - name: Build Companion
+        run: dotnet build companion/RedroForge.Companion/RedroForge.Companion.csproj --configuration Release
+
+      - name: Publish self-contained Windows x64 application
+        if: github.event_name != 'pull_request'
+        run: >-
+          dotnet publish companion/RedroForge.Companion/RedroForge.Companion.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          --output artifacts/RedroForge-Companion-win-x64
 
       - name: Install Inno Setup
+        if: github.event_name != 'pull_request'
         run: choco install innosetup --yes --no-progress
 
       - name: Create per-user installer
-        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ".github/installer/RedroForge.iss"'
+        if: github.event_name != 'pull_request'
+        run: '& "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" ".github/installer/RedroForge.iss"'
         shell: pwsh
 
       - name: Upload Windows portable build
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: RedroForge-Companion-win-x64
           path: artifacts/RedroForge-Companion-win-x64/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload Windows installer
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: RedroForge-Setup-win-x64
           path: artifacts/RedroForge-Setup-win-x64.exe
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
