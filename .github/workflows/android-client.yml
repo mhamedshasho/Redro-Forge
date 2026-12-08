@@ -1,5 +1,7 @@
 name: Redro Forge Android Client
 
+# Rebuild after the Android launch compatibility fix.
+
 on:
   workflow_dispatch:
   push:
