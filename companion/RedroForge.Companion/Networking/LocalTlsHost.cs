@@ -85,7 +85,7 @@ public sealed class LocalTlsHost : IAsyncDisposable
             return new X509Certificate2(
                 exported,
                 (string?)null,
-                X509KeyStorageFlags.EphemeralKeySet | X509KeyStorageFlags.Exportable);
+                X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);
         }
         finally
         {
