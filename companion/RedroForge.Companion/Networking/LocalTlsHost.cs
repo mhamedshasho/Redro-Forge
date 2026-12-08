@@ -16,6 +16,7 @@ public sealed class LocalTlsHost : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private Task? _acceptLoop;
     private int _disposed;
+    private string? _lastTlsError;
 
     private LocalTlsHost(IPAddress address, X509Certificate2 certificate)
     {
@@ -28,6 +29,7 @@ public sealed class LocalTlsHost : IAsyncDisposable
     public IPAddress Address { get; }
     public int Port { get; private set; }
     public string FingerprintSha256 { get; }
+    public string? LastTlsError => Volatile.Read(ref _lastTlsError);
     public Uri HttpsUri => new($"https://{Address}:{Port}/health");
 
     public static async Task<LocalTlsHost> StartAsync(IPAddress address, CancellationToken cancellationToken = default)
@@ -74,9 +76,21 @@ public sealed class LocalTlsHost : IAsyncDisposable
         request.CertificateExtensions.Add(san.Build());
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
 
-        return request.CreateSelfSigned(
+        using var generated = request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddMinutes(-2),
             DateTimeOffset.UtcNow.AddDays(30));
+        var exported = generated.Export(X509ContentType.Pfx);
+        try
+        {
+            return new X509Certificate2(
+                exported,
+                (string?)null,
+                X509KeyStorageFlags.EphemeralKeySet | X509KeyStorageFlags.Exportable);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(exported);
+        }
     }
 
     private async Task AcceptLoopAsync(CancellationToken cancellationToken)
@@ -117,7 +131,7 @@ public sealed class LocalTlsHost : IAsyncDisposable
                 await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
                 {
                     ServerCertificate = _certificate,
-                    EnabledSslProtocols = SslProtocols.Tls12,
+                    EnabledSslProtocols = SslProtocols.None,
                     ClientCertificateRequired = false,
                     CertificateRevocationCheckMode = X509RevocationMode.NoCheck
                 }, timeout.Token);
@@ -127,7 +141,10 @@ public sealed class LocalTlsHost : IAsyncDisposable
             catch (Exception ex) when (ex is IOException or SocketException or AuthenticationException or OperationCanceledException or CryptographicException or ObjectDisposedException)
             {
                 if (ex is not OperationCanceledException && ex is not ObjectDisposedException)
-                    Console.Error.WriteLine($"Redro Forge local TLS diagnostic: {ex.GetType().Name}: {ex.Message}");
+                {
+                    Volatile.Write(ref _lastTlsError, ex.ToString());
+                    Console.Error.WriteLine($"Redro Forge local TLS diagnostic: {ex}");
+                }
             }
         }
     }
