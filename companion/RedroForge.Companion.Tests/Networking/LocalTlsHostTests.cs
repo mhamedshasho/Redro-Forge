@@ -1,5 +1,6 @@
 using System.Net.Sockets;
 using System.Net.Security;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -29,10 +30,19 @@ public sealed class LocalTlsHostTests
                 Encoding.ASCII.GetBytes(host.FingerprintSha256));
         });
 
-        await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+        try
         {
-            TargetHost = host.Address.ToString()
-        });
+            await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+            {
+                TargetHost = host.Address.ToString(),
+                EnabledSslProtocols = SslProtocols.None
+            });
+        }
+        catch (Exception ex) when (ex is IOException or AuthenticationException)
+        {
+            await Task.Delay(100);
+            Assert.Fail($"TLS client handshake failed. Server diagnostic: {host.LastTlsError ?? "No server-side TLS exception was captured."} Client diagnostic: {ex}");
+        }
 
         var request = Encoding.ASCII.GetBytes("GET /health HTTP/1.1\r\nHost: redro-forge\r\nConnection: close\r\n\r\n");
         await tls.WriteAsync(request);
