@@ -48,9 +48,38 @@ public sealed class LocalTlsHostTests
         await tls.WriteAsync(request);
         await tls.FlushAsync();
 
-        using var reader = new StreamReader(tls, Encoding.UTF8, leaveOpen: true);
-        var response = await reader.ReadToEndAsync();
+        using var responseTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var responseHeader = new List<byte>();
+        var marker = new byte[4];
+        while (responseHeader.Count < 8192)
+        {
+            var next = new byte[1];
+            var read = await tls.ReadAsync(next, responseTimeout.Token);
+            Assert.Equal(1, read);
+            responseHeader.Add(next[0]);
+            var count = responseHeader.Count;
+            if (count >= 4 &&
+                responseHeader[count - 4] == 13 &&
+                responseHeader[count - 3] == 10 &&
+                responseHeader[count - 2] == 13 &&
+                responseHeader[count - 1] == 10)
+                break;
+        }
 
+        var headerText = Encoding.ASCII.GetString(responseHeader.ToArray());
+        var contentLengthLine = headerText.Split("\\r\\n")
+            .First(line => line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase));
+        var contentLength = int.Parse(contentLengthLine.Split(':', 2)[1].Trim());
+        var bodyBytes = new byte[contentLength];
+        var offset = 0;
+        while (offset < bodyBytes.Length)
+        {
+            var read = await tls.ReadAsync(bodyBytes.AsMemory(offset), responseTimeout.Token);
+            Assert.True(read > 0, "TLS response ended before the complete body arrived.");
+            offset += read;
+        }
+
+        var response = headerText + Encoding.UTF8.GetString(bodyBytes);
         Assert.Contains("200 OK", response);
         Assert.Contains("secure-diagnostic-only", response);
         Assert.DoesNotContain("pairing", response, StringComparison.OrdinalIgnoreCase);
