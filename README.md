@@ -176,3 +176,8 @@ The API endpoints are implemented, but the phone UI and Windows Companion are no
 The GitHub Pages frontend now includes a browser-only Forge Brain workspace. It loads built-in `SKILL.md` files, accepts user-selected Markdown skills, searches their contents locally, supports manually saved notes, and can read replies aloud using browser speech synthesis. It does not require a backend, API key, VPS, database, or paid provider.
 
 This feature is a lightweight retrieval and rules engine, not a trained or generative AI model. Natural open-ended conversation and image generation still require an optional external API or a capable local model. See [Forge Brain documentation](./docs/FORGE-BRAIN.md).
+
+
+## Local File Studio
+
+The GitHub Pages frontend includes a browser-only file creator for TXT, Markdown, JSON, CSV, and HTML, plus local image and text-format conversion. Generated content stays in the browser and is downloaded directly. PDF conversion is disabled in the static build because it previously required a server endpoint. See [Local File Studio documentation](./docs/LOCAL-FILE-STUDIO.md).
