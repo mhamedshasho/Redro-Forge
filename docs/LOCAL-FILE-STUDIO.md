@@ -26,3 +26,18 @@ DOCX, XLSX, PPTX, and PDF generation or conversion need additional client-side l
 - Generated content is downloaded locally.
 - No file contents are sent to a remote API by this feature.
 - HTML is downloaded as a file and is not previewed or injected into the Forge page.
+
+
+## Image Studio
+
+The image workbench provides local image resizing, aspect-ratio locking, and export to PNG, JPEG, or WebP. It decodes the selected image in the browser, draws it to a canvas at the requested dimensions, and downloads the encoded result.
+
+- Maximum input file size: 50 MB.
+- Maximum output width or height: 12,000 pixels.
+- Maximum canvas area: 40 megapixels to reduce browser memory pressure.
+- JPEG output uses a white background when the source has transparency.
+- Quality controls apply to JPEG and WebP; PNG remains lossless.
+- Animated GIF input is processed as a still image (the browser-decoded first frame); animation is not preserved.
+- The browser may reject unsupported source formats or output encoders. In that case the tool reports the failure and does not upload the file.
+
+All processing stays in the browser. The selected image is not saved to local storage and is not sent to a server.
