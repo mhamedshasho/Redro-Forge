@@ -8,11 +8,14 @@ on:
       - "styles.css"
       - "sw.js"
       - "file-studio.js"
+      - "image-studio.js"
       - "brain/**"
       - "skills/**"
       - ".github/workflows/web-ui-checks.yml"
   pull_request:
     paths:
+      - "file-studio.js"
+      - "image-studio.js"
       - "app.js"
       - "index.html"
       - "styles.css"
@@ -39,7 +42,7 @@ jobs:
         run: node --check app.js
       - name: Validate browser module syntax
         run: |
-          for file in brain/*.js file-studio.js; do node --input-type=module --check < "$file"; done
+          for file in brain/*.js file-studio.js image-studio.js; do node --input-type=module --check < "$file"; done
       - name: Validate HTML structure and unique IDs
         run: |
           python - <<'PY'

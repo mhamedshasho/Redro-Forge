@@ -181,3 +181,8 @@ This feature is a lightweight retrieval and rules engine, not a trained or gener
 ## Local File Studio
 
 The GitHub Pages frontend includes a browser-only file creator for TXT, Markdown, JSON, CSV, and HTML, plus local image and text-format conversion. Generated content stays in the browser and is downloaded directly. PDF conversion is disabled in the static build because it previously required a server endpoint. See [Local File Studio documentation](./docs/LOCAL-FILE-STUDIO.md).
+
+
+### Image Studio
+
+The converter includes a browser-only image workbench for resizing, aspect-ratio preservation, quality adjustment, and PNG/JPEG/WebP export. Image data remains on the device; no API or upload is used. See [Local File Studio documentation](./docs/LOCAL-FILE-STUDIO.md) for limits and format behavior.

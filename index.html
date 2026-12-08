@@ -134,6 +134,29 @@
           <button class="primary-btn converter-action" id="runConversion" disabled>تحويل وتنزيل الملف</button>
           <div class="converter-status" id="converterStatus">تحويل الصور والملفات النصية متاح محلياً. تحويل PDF غير متاح في نسخة GitHub Pages الثابتة حالياً.</div>
         </section>
+        <section class="image-studio-panel" aria-labelledby="imageStudioTitle">
+          <div class="image-studio-heading">
+            <div><div class="eyebrow">BROWSER IMAGE WORKBENCH</div><h3 id="imageStudioTitle">استوديو الصور</h3><p>غيّر الأبعاد واضغط الصورة وحوّل صيغتها دون مغادرة جهازك.</p></div>
+            <span class="local-pill online">معالجة محلية</span>
+          </div>
+          <label class="image-studio-picker" for="imageStudioFile"><span class="image-studio-picker-icon">＋</span><strong>اختر صورة من جهازك</strong><small>PNG · JPG · WebP · GIF · BMP · AVIF · حتى 50 MB</small></label>
+          <input id="imageStudioFile" type="file" accept="image/*" hidden>
+          <div class="image-studio-workspace" id="imageStudioWorkspace" hidden>
+            <div class="image-studio-preview-wrap"><img id="imageStudioPreview" alt="معاينة الصورة المحددة"><div class="image-studio-image-meta" id="imageStudioMeta"></div></div>
+            <div class="image-studio-settings">
+              <div class="image-studio-dimensions">
+                <label>العرض (px)<input id="imageStudioWidth" type="number" min="1" max="12000" inputmode="numeric"></label>
+                <label>الارتفاع (px)<input id="imageStudioHeight" type="number" min="1" max="12000" inputmode="numeric"></label>
+              </div>
+              <label class="image-studio-check"><input id="imageStudioLock" type="checkbox" checked> الحفاظ على نسبة الأبعاد</label>
+              <label class="image-studio-field">صيغة الإخراج<select id="imageStudioFormat"><option value="image/webp">WebP — حجم أصغر غالباً</option><option value="image/jpeg">JPG — توافق واسع</option><option value="image/png">PNG — شفافية وجودة lossless</option></select></label>
+              <label class="image-studio-field">جودة الضغط <strong id="imageStudioQualityValue">82%</strong><input id="imageStudioQuality" type="range" min="35" max="100" value="82"></label>
+              <p class="image-studio-hint">الجودة تؤثر على JPG وWebP. صيغة PNG لا تستخدم ضغطاً فقدياً.</p>
+              <div class="image-studio-actions"><button class="secondary-btn" id="imageStudioReset" type="button">إعادة الأبعاد الأصلية</button><button class="primary-btn" id="imageStudioDownload" type="button">معالجة وتنزيل</button></div>
+            </div>
+          </div>
+          <p class="image-studio-status" id="imageStudioStatus" role="status" aria-live="polite">لم يتم اختيار صورة بعد.</p>
+        </section>
         <section class="converter-support">
           <h3>الصيغ المدعومة حالياً</h3>
           <div class="format-chips"><span>PNG</span><span>JPG</span><span>WebP</span><span>TXT</span><span>MD</span><span>JSON</span><span>CSV</span><span>TSV</span><span>HTML</span></div>
@@ -161,5 +184,6 @@
   <script src="./app.js"></script>
   <script type="module" src="./brain/brain-ui.js"></script>
   <script type="module" src="./file-studio.js"></script>
+  <script type="module" src="./image-studio.js"></script>
 </body>
 </html>
