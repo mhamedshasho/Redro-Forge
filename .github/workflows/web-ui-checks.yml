@@ -15,6 +15,9 @@ on:
       - "app.js"
       - "index.html"
       - "styles.css"
+      - "sw.js"
+      - "brain/**"
+      - "skills/**"
       - ".github/workflows/web-ui-checks.yml"
   workflow_dispatch:
 
