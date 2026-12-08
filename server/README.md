@@ -72,7 +72,7 @@ node --test server/device-pairing.test.js
 
 الخادم يدعم واجهة OpenAI-compatible مع استدعاء الأدوات (tool calling). مثال إعداد DeepSeek:
 
-1. انسخ `.env.example` إلى ملف `.env` بجانب `docker-compose.yml`.
+1. انسخ `server/.env.example` إلى ملف `.env` في جذر المستودع بجانب `docker-compose.yml`.
 2. ضع مفتاح المزود في `FORGE_LLM_API_KEY` داخل `.env` فقط.
 3. اترك `FORGE_LLM_BASE_URL=https://api.deepseek.com` واضبط `FORGE_DEFAULT_MODEL` على اسم نموذج متاح في حساب المزود ويدعم tool calling.
 4. شغّل الخادم عبر Docker Compose بعد تثبيت Docker.
