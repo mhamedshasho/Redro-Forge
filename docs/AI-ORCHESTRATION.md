@@ -143,6 +143,6 @@ The managed server accepts a provider base URL and private API key through serve
 
 The server appends `/v1/chat/completions` to the base URL. Choose a model ID currently available to the provider account and verify that it supports OpenAI-style tool calling. The sample model ID is a starting preset, not a guarantee of current availability.
 
-The browser stores only the API server origin, not the provider key. Set the server origin in the Forge workspace connection card. For GitHub Pages, the API server must be reachable over HTTPS and must allow `https://mhamedshasho.github.io` in `FORGE_ALLOWED_ORIGINS`.
+The browser stores only the API server origin, not the provider key. The Docker Compose sample binds the API server to localhost by default; this is suitable for local testing, not public phone access. A public frontend needs a separately hosted HTTPS API origin. Set the server origin in the Forge workspace connection card. For GitHub Pages, the API server must be reachable over HTTPS and must allow `https://mhamedshasho.github.io` in `FORGE_ALLOWED_ORIGINS`.
 
 A provider key may incur usage charges. No unlimited free API quota is promised. The model receives relevant tool results from the repository workspace as needed; it is not automatically sent the entire repository in every request. It can inspect, search, read, write, and check files through the server tools. Changes affect only the server's working copy and are not automatically committed or pushed to GitHub.
