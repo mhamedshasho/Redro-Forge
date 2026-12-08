@@ -1,10 +1,11 @@
-const CACHE_NAME = "redro-forge-shell-v31";
+const CACHE_NAME = "redro-forge-shell-v32";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./file-studio.js",
+  "./image-studio.js",
   "./brain/skill-loader.js",
   "./brain/memory.js",
   "./brain/brain.js",
