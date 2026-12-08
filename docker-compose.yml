@@ -12,7 +12,15 @@ services:
       PORT: 3000
       FORGE_DATA_DIR: /data
       FORGE_PAIRING_ENCRYPTION_KEY: ${FORGE_PAIRING_ENCRYPTION_KEY:?Set FORGE_PAIRING_ENCRYPTION_KEY in the host environment}
-      FORGE_ALLOWED_ORIGINS: ${FORGE_ALLOWED_ORIGINS:-}
+      FORGE_ALLOWED_ORIGINS: ${FORGE_ALLOWED_ORIGINS:-https://mhamedshasho.github.io}
+      FORGE_LLM_BASE_URL: ${FORGE_LLM_BASE_URL:-https://api.deepseek.com}
+      FORGE_LLM_API_KEY: ${FORGE_LLM_API_KEY:-}
+      FORGE_DEFAULT_MODEL: ${FORGE_DEFAULT_MODEL:-deepseek-chat}
+      FORGE_MODEL_CODE: ${FORGE_MODEL_CODE:-deepseek-chat}
+      FORGE_MODEL_REASONING: ${FORGE_MODEL_REASONING:-deepseek-chat}
+      FORGE_MODEL_DOCUMENT: ${FORGE_MODEL_DOCUMENT:-deepseek-chat}
+      FORGE_MODEL_FAST: ${FORGE_MODEL_FAST:-deepseek-chat}
+      FORGE_MODEL_FALLBACKS: ${FORGE_MODEL_FALLBACKS:-deepseek-chat}
     volumes:
       - forge-data:/data
     security_opt:
