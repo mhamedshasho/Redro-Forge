@@ -74,18 +74,9 @@ public sealed class LocalTlsHost : IAsyncDisposable
         request.CertificateExtensions.Add(san.Build());
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
 
-        using var generated = request.CreateSelfSigned(
+        return request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddMinutes(-2),
             DateTimeOffset.UtcNow.AddDays(30));
-        var exported = generated.Export(X509ContentType.Pfx);
-        try
-        {
-            return new X509Certificate2(exported, (string?)null, X509KeyStorageFlags.EphemeralKeySet);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(exported);
-        }
     }
 
     private async Task AcceptLoopAsync(CancellationToken cancellationToken)
