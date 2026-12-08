@@ -6,6 +6,9 @@ on:
       - "app.js"
       - "index.html"
       - "styles.css"
+      - "sw.js"
+      - "brain/**"
+      - "skills/**"
       - ".github/workflows/web-ui-checks.yml"
   pull_request:
     paths:
@@ -30,6 +33,9 @@ jobs:
           node-version: "22"
       - name: Validate JavaScript syntax
         run: node --check app.js
+      - name: Validate Forge Brain module syntax
+        run: |
+          for file in brain/*.js; do node --input-type=module --check < "$file"; done
       - name: Validate HTML structure and unique IDs
         run: |
           python - <<'PY'
