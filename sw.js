@@ -1,4 +1,4 @@
-const CACHE_NAME = "redro-forge-shell-v32";
+const CACHE_NAME = "redro-forge-shell-v33";
 const APP_SHELL = [
   "./",
   "./index.html",
