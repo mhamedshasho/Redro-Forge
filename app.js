@@ -792,7 +792,7 @@ function setConverterStatus(message, error = false) {
 
 function converterTargets(file) {
   const ext = fileExtension(file.name);
-  if (ext === "pdf" || file.type === "application/pdf") return ["docx", "txt"];
+  if (ext === "pdf" || file.type === "application/pdf") return [];
   if (imageExtensions.includes(ext) || file.type.startsWith("image/")) return ["png", "jpg", "webp"].filter((x) => x !== (ext === "jpeg" ? "jpg" : ext));
   if (textExtensions.includes(ext)) {
     if (ext === "json") return ["txt", "csv", "html"];
@@ -819,7 +819,8 @@ function acceptConvertFile(file) {
   }
   const targets = converterTargets(file);
   if (!targets.length) {
-    setConverterStatus("هذه الصيغة غير مدعومة حالياً. اختر صورة أو ملفاً نصياً مدعوماً.", true);
+    const isPdf = ext === "pdf" || file.type === "application/pdf";
+    setConverterStatus(isPdf ? "تحويل PDF غير متاح في نسخة GitHub Pages الثابتة. لم يتم رفع الملف إلى أي خادم." : "هذه الصيغة غير مدعومة حالياً. اختر صورة أو ملفاً نصياً مدعوماً.", true);
     return;
   }
   targets.forEach((target) => {
@@ -950,22 +951,8 @@ async function runFileConversion() {
   try {
     const ext = fileExtension(file.name);
     let blob;
-    if (ext === "pdf" || file.type === "application/pdf") {
-      const response = await fetchWithTimeout(apiUrl("/api/pdf/convert?format=" + encodeURIComponent(target) + "&ocr=auto&languages=ara%2Beng"), {
-        method: "POST",
-        headers: { "Content-Type": "application/pdf" },
-        body: file
-      }, 90000);
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "تعذّر تحويل PDF");
-      }
-      blob = await response.blob();
-      const ocrPages = Number(response.headers.get("X-Forge-OCR-Pages") || 0);
-      setConverterStatus("اكتمل استخراج النص. الصفحات: " + (response.headers.get("X-Forge-Pages") || "?") + " · صفحات OCR: " + ocrPages + ". الناتج نص قابل للتحرير وليس صور صفحات.");
-    } else {
-      blob = imageExtensions.includes(ext) || file.type.startsWith("image/") ? await convertImageFile(file, target) : await convertTextFile(file, target);
-    }
+    if (ext === "pdf" || file.type === "application/pdf") throw new Error("تحويل PDF غير متاح في نسخة GitHub Pages الثابتة.");
+    blob = imageExtensions.includes(ext) || file.type.startsWith("image/") ? await convertImageFile(file, target) : await convertTextFile(file, target);
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -977,9 +964,7 @@ async function runFileConversion() {
     if (ext !== "pdf") setConverterStatus("اكتمل التحويل. تم تنزيل الملف بصيغة " + target.toUpperCase() + ".");
     notify("تم تحويل الملف بنجاح");
   } catch (error) {
-    const message = (file && (fileExtension(file.name) === "pdf" || file.type === "application/pdf") && (error instanceof TypeError || /failed to fetch|networkerror/i.test(error.message)))
-      ? "خادم تحويل PDF غير متصل حالياً. أعد المحاولة بعد عودة خادم REDRO. لا تحتاج إلى ترخيص أو رمز وصول."
-      : error.message || "تعذّر تحويل الملف.";
+    const message = error.message || "تعذّر تحويل الملف.";
     setConverterStatus(message, true);
   } finally {
     $("runConversion").disabled = false;
