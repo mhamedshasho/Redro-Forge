@@ -49,6 +49,12 @@
             <div class="service-copy"><strong id="serviceTitle">جارٍ فحص الاتصال</strong><p id="serviceMessage">نتحقق من الخادم المُدار. لا تحتاج إلى إدخال مفتاح أو إعداد مزود.</p></div>
             <button class="secondary-btn service-refresh" id="refreshAgent" type="button">إعادة الفحص</button>
           </div>
+          <section class="ai-connection panel" aria-labelledby="aiConnectionTitle">
+            <div class="ai-connection-heading"><div><span class="eyebrow">REAL AI PROVIDER</span><h2 id="aiConnectionTitle">اتصال الذكاء الاصطناعي</h2><p>اربط واجهة Forge بخادم الوكيل الذي يستخدم DeepSeek أو أي مزوّد OpenAI-compatible.</p></div><span class="local-pill" id="apiConnectionState">غير مضبوط</span></div>
+            <label class="ai-connection-url">عنوان خادم Forge API<input id="apiServerUrl" type="url" inputmode="url" placeholder="https://your-forge-api.example" autocomplete="url" spellcheck="false"></label>
+            <div class="ai-connection-actions"><button class="primary-btn" id="saveApiServer" type="button">حفظ وفحص الاتصال</button><button class="secondary-btn" id="clearApiServer" type="button">مسح العنوان</button></div>
+            <p class="ai-connection-help" id="apiConnectionHelp" role="status" aria-live="polite">مفتاح DeepSeek يبقى على الخادم ولا يوضع في المتصفح أو GitHub. بعد حفظ عنوان الخادم اضغط فحص الاتصال.</p>
+          </section>
           <section class="desktop-connect panel" aria-labelledby="desktopTitle">
             <div class="desktop-connect-head"><div><span class="eyebrow">LOCAL LAPTOP BRIDGE</span><h2 id="desktopTitle">اتصال اللابتوب</h2><p>اربط الخدمة المحلية حتى يتمكن الوكيل من العمل داخل مجلد تختاره على جهازك.</p></div><span class="desktop-state" id="desktopState">غير متصل</span></div>
             <div class="desktop-fields"><label>عنوان الخدمة<input id="desktopUrl" type="url" value="http://127.0.0.1:4317" autocomplete="url" spellcheck="false"></label><label>رمز الاتصال السري<input id="desktopToken" type="password" placeholder="ألصق الرمز الذي ضبطته على اللابتوب" autocomplete="off"></label></div>
