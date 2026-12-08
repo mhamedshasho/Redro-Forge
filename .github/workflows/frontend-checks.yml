@@ -7,6 +7,7 @@ on:
       - "index.html"
       - "styles.css"
       - "sw.js"
+      - "file-studio.js"
       - "brain/**"
       - "skills/**"
       - ".github/workflows/frontend-checks.yml"
@@ -34,9 +35,9 @@ jobs:
           node-version: "22"
       - name: Check JavaScript syntax
         run: node --check app.js
-      - name: Check Forge Brain module syntax
+      - name: Check browser module syntax
         run: |
-          for file in brain/*.js; do node --input-type=module --check < "$file"; done
+          for file in brain/*.js file-studio.js; do node --input-type=module --check < "$file"; done
       - name: Verify essential voice and chat controls
         run: |
           grep -q 'id="voiceStatus"' index.html
