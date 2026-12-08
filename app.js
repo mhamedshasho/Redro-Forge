@@ -362,10 +362,13 @@ function openSidebar() {
   $("scrim").classList.add("show");
 }
 
-const API_ORIGIN = (document.querySelector('meta[name="redro-api-origin"]')?.content || "").trim().replace(/\/$/, "");
-const apiUrl = (path) => API_ORIGIN + path;
-const AGENT_URL = apiUrl("/api/agent");
-const HEALTH_URL = apiUrl("/api/health");
+const API_ORIGIN_STORAGE_KEY = "redro-forge-api-origin-v1";
+function getApiOrigin() {
+  const saved = localStorage.getItem(API_ORIGIN_STORAGE_KEY) || "";
+  const meta = document.querySelector('meta[name="redro-api-origin"]')?.content || "";
+  return String(saved || meta).trim().replace(/\/$/, "");
+}
+const apiUrl = (path) => getApiOrigin() + path;
 let agentReady = false;
 let sendingPrompt = false;
 let chatHistory = [];
@@ -450,16 +453,58 @@ function addChatMessage(role, text, operations = [], options = {}) {
   article.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+
+function restoreApiServerSetting() {
+  const input = $("apiServerUrl");
+  if (input) input.value = getApiOrigin();
+  const configured = Boolean(getApiOrigin());
+  const state = $("apiConnectionState");
+  if (state) state.textContent = configured ? "عنوان محفوظ" : "غير مضبوط";
+}
+function saveApiServerSetting() {
+  const input = $("apiServerUrl");
+  const raw = input.value.trim().replace(/\/$/, "");
+  if (!raw) {
+    localStorage.removeItem(API_ORIGIN_STORAGE_KEY);
+    restoreApiServerSetting();
+    $("apiConnectionHelp").textContent = "تم مسح عنوان الخادم. Forge سيعمل بالمخطط المحلي حتى تضبط اتصالاً جديداً.";
+    agentReady = false;
+    checkAgent();
+    return;
+  }
+  let parsed;
+  try { parsed = new URL(raw); } catch {
+    $("apiConnectionHelp").textContent = "أدخل عنواناً صحيحاً يبدأ بـ https://.";
+    return;
+  }
+  const localHost = ["localhost", "127.0.0.1"].includes(parsed.hostname);
+  if (!["https:", ...(localHost ? ["http:"] : [])].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    $("apiConnectionHelp").textContent = "استخدم HTTPS لخادم بعيد. HTTP مسموح فقط لـ localhost أو 127.0.0.1.";
+    return;
+  }
+  localStorage.setItem(API_ORIGIN_STORAGE_KEY, parsed.origin);
+  restoreApiServerSetting();
+  $("apiConnectionHelp").textContent = "تم حفظ العنوان محلياً. جارٍ فحص /api/health...";
+  checkAgent();
+}
+$("saveApiServer")?.addEventListener("click", saveApiServerSetting);
+$("clearApiServer")?.addEventListener("click", () => {
+  $("apiServerUrl").value = "";
+  saveApiServerSetting();
+});
+restoreApiServerSetting();
+
 async function checkAgent() {
   const refresh = $("refreshAgent");
   if (refresh) refresh.disabled = true;
   setAiStatus(false, "AGENT CHECKING");
-  setServiceCard("checking", "جارٍ فحص الاتصال", "نتحقق من الخادم المُدار. لا تحتاج إلى إدخال مفتاح أو إعداد مزود.");
+  setServiceCard("checking", "جارٍ فحص الاتصال", "نتحقق من خادم Forge API ومزوّد الذكاء الاصطناعي.");
   try {
-    const response = await fetchWithTimeout(HEALTH_URL, { cache: "no-store" }, 10000);
+    const response = await fetchWithTimeout(apiUrl("/api/health"), { cache: "no-store" }, 10000);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "تعذّر الوصول إلى الخادم");
     agentReady = data.agentReady === true;
+    if ($("apiConnectionState")) { $("apiConnectionState").textContent = agentReady ? "AI متصل" : "الخادم بلا مزوّد"; $("apiConnectionState").classList.toggle("online", agentReady); }
     const pairingMessage = data.devicePairing?.enabled === true
       ? "اقتران الأجهزة متاح في بيئة التطوير فقط."
       : "ربط الهاتف بالكمبيوتر غير مفعّل بعد؛ ننتظر إعداد مخزن دائم وآمن للأجهزة.";
@@ -473,10 +518,11 @@ async function checkAgent() {
     return data;
   } catch (error) {
     agentReady = false;
+    if ($("apiConnectionState")) { $("apiConnectionState").textContent = getApiOrigin() ? "غير متصل" : "غير مضبوط"; $("apiConnectionState").classList.remove("online"); }
     setAiStatus(false, "LOCAL PLANNER READY");
     const message = error?.name === "AbortError"
       ? "انتهت مهلة الاتصال. يمكنك المحاولة مجدداً أو استخدام المخطط المحلي دون اتصال."
-      : "تعذّر الوصول إلى الخادم من الشبكة الحالية. يمكنك المحاولة مجدداً أو استخدام المخطط المحلي.";
+      : getApiOrigin() ? "تعذّر الوصول إلى خادم Forge API من هذا المتصفح. تحقق من عنوان الخادم وHTTPS وإعداد CORS." : "لم يتم ضبط عنوان خادم Forge API بعد. أضف عنوان الخادم في بطاقة اتصال الذكاء الاصطناعي أدناه.";
     setServiceCard("offline", "الاتصال غير متاح حالياً", message);
     return null;
   } finally {
@@ -588,7 +634,7 @@ async function submitPrompt(promptOverride = null, resumed = false) {
   pending.textContent = resumed ? "يستكمل REDRO FORGE المهمة المحفوظة..." : "يقرأ المطلوب ويختار الأدوات المناسبة...";
   $("chatOutput").append(pending);
   try {
-    const response = await fetchWithTimeout(AGENT_URL, {
+    const response = await fetchWithTimeout(apiUrl("/api/agent"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ prompt: value, history: chatHistory.slice(-8), desktopSessionId, desktopSessionToken })

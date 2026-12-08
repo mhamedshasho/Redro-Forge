@@ -216,3 +216,14 @@ input:focus,textarea:focus,select:focus,.requirements-panel textarea:focus,.lice
 .image-studio-status{min-height:22px;margin:12px 0 0;color:var(--muted);font-size:10px;line-height:1.8}
 .image-studio-status.error{color:#ff9299}
 @media(max-width:680px){.image-studio-panel{padding:13px}.image-studio-workspace{grid-template-columns:1fr}.image-studio-preview-wrap img{max-height:300px}.image-studio-actions{flex-direction:column}.image-studio-actions button{width:100%}}
+
+
+.ai-connection{max-width:900px;margin:16px auto;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.ai-connection-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}
+.ai-connection-heading h2{font-size:16px;margin:4px 0}
+.ai-connection-heading p,.ai-connection-help{font-size:11px;line-height:1.8;color:var(--muted);margin:0}
+.ai-connection-url{display:grid;gap:7px;font-size:11px;color:#c5c1ca}
+.ai-connection-url input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#101012;color:var(--text);direction:ltr;text-align:left}
+.ai-connection-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.ai-connection-actions button{min-width:130px}
+@media(max-width:600px){.ai-connection{padding:14px}.ai-connection-actions{display:grid;grid-template-columns:1fr 1fr}.ai-connection-actions button{min-width:0}}
