@@ -57,7 +57,7 @@ jobs:
 
       - name: Create per-user installer
         if: github.event_name != 'pull_request'
-        run: '& "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" ".github/installer/RedroForge.iss"'
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ".github/installer/RedroForge.iss"'
         shell: pwsh
 
       - name: Upload Windows portable build
