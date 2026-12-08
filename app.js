@@ -504,6 +504,7 @@ async function checkAgent() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "تعذّر الوصول إلى الخادم");
     agentReady = data.agentReady === true;
+    if ($("apiConnectionState")) { $("apiConnectionState").textContent = agentReady ? "AI متصل" : "الخادم بلا مزوّد"; $("apiConnectionState").classList.toggle("online", agentReady); }
     const pairingMessage = data.devicePairing?.enabled === true
       ? "اقتران الأجهزة متاح في بيئة التطوير فقط."
       : "ربط الهاتف بالكمبيوتر غير مفعّل بعد؛ ننتظر إعداد مخزن دائم وآمن للأجهزة.";
@@ -517,6 +518,7 @@ async function checkAgent() {
     return data;
   } catch (error) {
     agentReady = false;
+    if ($("apiConnectionState")) { $("apiConnectionState").textContent = getApiOrigin() ? "غير متصل" : "غير مضبوط"; $("apiConnectionState").classList.remove("online"); }
     setAiStatus(false, "LOCAL PLANNER READY");
     const message = error?.name === "AbortError"
       ? "انتهت مهلة الاتصال. يمكنك المحاولة مجدداً أو استخدام المخطط المحلي دون اتصال."
