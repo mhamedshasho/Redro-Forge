@@ -107,7 +107,17 @@
         <div class="projects-grid" id="projectsGrid"><div class="projects-empty"><span>▦</span><strong>مساحة العمل فارغة</strong><p>أنشئ أول مشروع وابدأ بتنظيم فكرتك.</p><button class="primary-btn" id="emptyCreate">إنشاء مشروع</button></div></div>
       </section>
       <section class="view" id="converterView">
-        <div class="page-heading"><div><div class="eyebrow">LOCAL FILE TOOLS</div><h2>تحويل الملفات</h2><p>تحويل محلي على جهازك دون رفع ملفاتك إلى مواقع خارجية.</p></div></div>
+        <div class="page-heading"><div><div class="eyebrow">LOCAL FILE TOOLS</div><h2>تحويل الملفات</h2><p>إنشاء وتحويل الملفات محلياً على جهازك دون رفع محتواها إلى مواقع خارجية.</p></div></div>
+        <section class="file-studio-panel" aria-labelledby="fileStudioTitle">
+          <div class="file-studio-heading"><div><div class="eyebrow">LOCAL FILE CREATOR</div><h3 id="fileStudioTitle">إنشاء ملف جديد</h3><p>اكتب المحتوى وأنشئ ملفاً مباشرة على جهازك.</p></div><span class="local-pill online">100% محلي</span></div>
+          <div class="file-studio-controls">
+            <label>اسم الملف<input id="studioFileName" type="text" maxlength="80" value="my-file" autocomplete="off"></label>
+            <label>الصيغة<select id="studioFormat"><option value="txt">TXT</option><option value="md">Markdown</option><option value="json">JSON</option><option value="csv">CSV</option><option value="html">HTML</option></select></label>
+          </div>
+          <label class="file-studio-editor-label" for="studioContent">محتوى الملف</label>
+          <textarea id="studioContent" rows="9" maxlength="1000000" spellcheck="false" placeholder="اكتب المحتوى هنا..."></textarea>
+          <div class="file-studio-footer"><span id="studioStatus" role="status">يمكنك إنشاء ملفات حتى 1 ميغابايت.</span><button class="primary-btn" id="studioDownload" type="button">إنشاء وتنزيل الملف</button></div>
+        </section>
         <section class="converter-panel">
           <div class="converter-drop" id="converterDrop">
             <div class="converter-icon">⇄</div>
@@ -122,12 +132,12 @@
             <div><label for="convertQuality">جودة الصور</label><select id="convertQuality"><option value="0.92">عالية</option><option value="0.78">متوسطة</option><option value="0.6">منخفضة</option></select></div>
           </div>
           <button class="primary-btn converter-action" id="runConversion" disabled>تحويل وتنزيل الملف</button>
-          <div class="converter-status" id="converterStatus">يدعم تحويل الصور والملفات النصية، وتحويل PDF إلى Word قابل للتحرير أو TXT مع OCR عربي وإنجليزي. تحويل PDF يتم عبر خادم REDRO المُدار ولا يحتاج منك إلى ترخيص أو رمز وصول.</div>
+          <div class="converter-status" id="converterStatus">تحويل الصور والملفات النصية متاح محلياً. تحويل PDF غير متاح في نسخة GitHub Pages الثابتة حالياً.</div>
         </section>
         <section class="converter-support">
           <h3>الصيغ المدعومة حالياً</h3>
-          <div class="format-chips"><span>PNG</span><span>JPG</span><span>WebP</span><span>TXT</span><span>MD</span><span>JSON</span><span>CSV</span><span>TSV</span><span>HTML</span><span>PDF → DOCX</span><span>PDF → TXT</span><span>OCR عربي + English</span></div>
-          <p>تحويل الصور والملفات النصية داخل المتصفح، وتحويل PDF عبر خادم REDRO. ملفات PDF تُرسل إلى خادم المشروع أثناء التحويل؛ لا نرسلها إلى مزود ذكاء اصطناعي. ملفات DOCX وXLSX وPPTX كمدخلات تحتاج محركات إضافية.</p>
+          <div class="format-chips"><span>PNG</span><span>JPG</span><span>WebP</span><span>TXT</span><span>MD</span><span>JSON</span><span>CSV</span><span>TSV</span><span>HTML</span></div>
+          <p>تحويل الصور والملفات النصية يتم داخل المتصفح. لا يتم رفع الملفات إلى أي خادم. تحويل PDF وصيغ Office يحتاج محركات إضافية غير مضمّنة حالياً.</p>
         </section>
       </section>
       <section class="view" id="projectView">
@@ -150,5 +160,6 @@
   <div class="toast" id="toast" role="status"></div>
   <script src="./app.js"></script>
   <script type="module" src="./brain/brain-ui.js"></script>
+  <script type="module" src="./file-studio.js"></script>
 </body>
 </html>
