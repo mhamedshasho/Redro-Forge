@@ -157,9 +157,9 @@ async function importProjects(file) {
 
 function showView(name) {
   document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
-  const target = name === "projects" ? "projectsView" : name === "project" ? "projectView" : name === "converter" ? "converterView" : "workspaceView";
+  const target = name === "projects" ? "projectsView" : name === "project" ? "projectView" : name === "converter" ? "converterView" : name === "brain" ? "brainView" : "workspaceView";
   $(target).classList.add("active");
-  $("crumb").textContent = name === "projects" ? "مشاريعي" : name === "project" ? "تفاصيل المشروع" : name === "converter" ? "تحويل الملفات" : "مساحة العمل";
+  $("crumb").textContent = name === "projects" ? "مشاريعي" : name === "project" ? "تفاصيل المشروع" : name === "converter" ? "تحويل الملفات" : name === "brain" ? "Forge Brain" : "مساحة العمل";
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === (name === "project" ? "projects" : name)));
   closeSidebar();
   if (name === "projects") renderProjects();
