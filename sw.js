@@ -1,9 +1,18 @@
-const CACHE_NAME = "redro-forge-shell-v29";
+const CACHE_NAME = "redro-forge-shell-v30";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./brain/skill-loader.js",
+  "./brain/memory.js",
+  "./brain/brain.js",
+  "./brain/brain-ui.js",
+  "./skills/personality/SKILL.md",
+  "./skills/syrian-dialect/SKILL.md",
+  "./skills/conversation/SKILL.md",
+  "./skills/file-tools/SKILL.md",
+  "./skills/learning/SKILL.md",
   "./manifest.webmanifest",
   "./assets/forge-mark.svg"
 ];

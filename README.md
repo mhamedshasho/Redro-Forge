@@ -169,3 +169,10 @@ Pairing codes expire after three minutes; device tokens expire after 30 days. Pa
 SQLite pairing persistence is implemented and covered by automated local tests. For production, configure `FORGE_PAIRING_ENCRYPTION_KEY`, `NODE_ENV=production`, and a persistent `FORGE_DATA_DIR` as described in [SQLite pairing setup](./docs/SQLITE-DEVICE-PAIRING-SETUP.md). The SQLite configuration is designed for one continuously running server instance with a persistent local volume; do not use ephemeral serverless storage or multiple replicas sharing this file. Without the encryption key, development uses process memory only.
 
 The API endpoints are implemented, but the phone UI and Windows Companion are not yet wired to them. The issued device tokens are not yet connected to a persistent WSS/WebRTC control transport. Therefore this is durable pairing storage, not yet a complete remote desktop product.
+
+
+## Forge Brain — free Markdown knowledge
+
+The GitHub Pages frontend now includes a browser-only Forge Brain workspace. It loads built-in `SKILL.md` files, accepts user-selected Markdown skills, searches their contents locally, supports manually saved notes, and can read replies aloud using browser speech synthesis. It does not require a backend, API key, VPS, database, or paid provider.
+
+This feature is a lightweight retrieval and rules engine, not a trained or generative AI model. Natural open-ended conversation and image generation still require an optional external API or a capable local model. See [Forge Brain documentation](./docs/FORGE-BRAIN.md).

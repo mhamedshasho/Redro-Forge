@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#111114">
-  <meta name="description" content="REDRO FORGE — مساحة تطوير تطبيقات مدعومة بالذكاء الاصطناعي">
+  <meta name="description" content="REDRO FORGE — مساحة أدوات ومعرفة محلية من Redro">
   <title>REDRO FORGE</title>
   <link rel="icon" href="./assets/forge-mark.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -22,6 +22,7 @@
       <button class="new-project" id="newProject"><span>＋</span> مشروع جديد</button>
       <div class="side-label">مساحة العمل</div>
       <button class="nav-item active" data-view="workspace"><span>⌘</span> المحادثة</button>
+      <button class="nav-item" data-view="brain"><span>✳</span> Forge Brain <em>محلي</em></button>
       <button class="nav-item" data-view="projects"><span>▦</span> مشاريعي <em id="projectCount">0</em></button>
       <button class="nav-item" data-view="converter"><span>⇄</span> تحويل الملفات</button>
       <div class="side-label project-label">المشاريع الأخيرة</div>
@@ -78,6 +79,29 @@
         </div>
         <div class="notice"><span>ⓘ</span><p><strong>قاعدة REDRO:</strong> لن يدّعي المساعد قراءة ملف أو تنفيذ تعديل أو نجاح فحص لم يحدث فعلاً. إذا توقفت خدمة الوكيل، سيقول ذلك بوضوح ويترك المخطط المحلي متاحاً.</p></div>
       </section>
+      <section class="view" id="brainView">
+        <div class="page-heading"><div><div class="eyebrow">LOCAL MARKDOWN KNOWLEDGE</div><h2>Forge Brain</h2><p>مهارات Markdown، معرفة محلية، ومحادثة سورية بسيطة دون خادم أو مفتاح API.</p></div></div>
+        <div class="brain-layout">
+          <section class="brain-panel">
+            <div class="brain-panel-heading"><div><h3>محادثة Forge</h3><p>يبحث ضمن ملفات المهارات والملاحظات المحفوظة.</p></div><button class="secondary-btn" id="brainClearChat" type="button">مسح المحادثة</button></div>
+            <div class="brain-conversation" id="brainConversation" aria-live="polite"><article class="brain-message assistant"><strong>Forge</strong><p>أهلين! أنا Forge المحلي. فيني فتّش بملفات المهارات اللي عندي. شو حابب تعرف؟</p></article></div>
+            <div class="brain-composer"><textarea id="brainPrompt" rows="2" placeholder="احكي معي باللهجة السورية..." aria-label="رسالة إلى Forge"></textarea><div><button class="secondary-btn" id="brainVoiceInput" type="button">إملاء صوتي</button><button class="primary-btn" id="brainSend" type="button">إرسال</button></div></div>
+            <p class="brain-muted" id="brainVoiceStatus" role="status">الصوت يعتمد على دعم المتصفح والأصوات المثبتة.</p>
+          </section>
+          <aside class="brain-panel brain-library">
+            <div class="brain-panel-heading"><div><h3>مكتبة المهارات</h3><p><span id="brainSkillCount">0</span> مهارة محمّلة</p></div><label class="primary-btn brain-import-label" for="brainImport">استيراد MD</label><input id="brainImport" type="file" accept=".md,text/markdown,text/plain" multiple hidden></div>
+            <div class="brain-skills" id="brainSkills"></div>
+            <p class="brain-muted" id="brainImportStatus">ملفاتك المستوردة تبقى في تخزين هذا المتصفح.</p>
+          </aside>
+          <section class="brain-panel brain-memory">
+            <div class="brain-panel-heading"><div><h3>ذاكرة محلية</h3><p>احفظ معلومات تختارها بنفسك.</p></div></div>
+            <div class="brain-memory-form"><input id="brainMemoryInput" maxlength="2000" placeholder="مثلاً: أفضل الردود باللهجة الحلبية"><button class="primary-btn" id="brainSaveMemory" type="button">حفظ المعلومة</button></div>
+            <p class="brain-muted" id="brainMemoryStatus">لا يتم حفظ المحادثات تلقائياً في هذه الذاكرة.</p>
+            <div id="brainMemoryList"></div>
+          </section>
+        </div>
+        <div class="notice"><span>ⓘ</span><p><strong>توضيح:</strong> Forge Brain الحالي محرك محلي لاسترجاع النصوص وتطبيق قواعد بسيطة، وليس نموذجاً لغوياً مدرّباً. ملفات Markdown لا تنشئ صوراً ولا تولّد إجابات حرة وحدها. لا تُنفّذ الأكواد أو الأوامر الموجودة داخل الملفات المستوردة.</p></div>
+      </section>
       <section class="view" id="projectsView">
         <div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h2>مشاريعي</h2><p>المشاريع المحفوظة على هذا المتصفح.</p></div><div class="page-actions"><button class="secondary-btn" id="exportAll">تصدير نسخة</button><button class="secondary-btn" id="importAll">استيراد</button><input id="importFile" type="file" accept="application/json,.json" hidden><button class="primary-btn" id="newProjectAlt">＋ مشروع جديد</button></div></div>
         <div class="projects-grid" id="projectsGrid"><div class="projects-empty"><span>▦</span><strong>مساحة العمل فارغة</strong><p>أنشئ أول مشروع وابدأ بتنظيم فكرتك.</p><button class="primary-btn" id="emptyCreate">إنشاء مشروع</button></div></div>
@@ -125,5 +149,6 @@
   </dialog>
   <div class="toast" id="toast" role="status"></div>
   <script src="./app.js"></script>
+  <script type="module" src="./brain/brain-ui.js"></script>
 </body>
 </html>

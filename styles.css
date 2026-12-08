@@ -135,3 +135,39 @@ input:focus,textarea:focus,select:focus,.requirements-panel textarea:focus,.lice
   .view{padding-inline:14px}
 }
 
+
+
+.brain-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.8fr);gap:14px;margin-top:22px;align-items:start}
+.brain-panel{min-width:0;border:1px solid #303035;background:#19191c;border-radius:13px;padding:17px}
+.brain-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.brain-panel-heading h3{margin:0 0 5px;font-size:16px}
+.brain-panel-heading p,.brain-muted{margin:0;color:#8e8b94;font-size:10px;line-height:1.8}
+.brain-conversation{height:310px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px 12px}
+.brain-message{max-width:92%;padding:11px 13px;border:1px solid #34343a;border-radius:11px;background:#121214}
+.brain-message.user{align-self:flex-start;border-color:#703139;background:#251719}
+.brain-message strong{font-size:10px;color:#e56a73}
+.brain-message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.9;margin:5px 0 0}
+.brain-message small{display:block;color:#a6a1aa;margin-top:8px;font-size:9px}
+.brain-message .secondary-btn{margin-top:8px;font-size:10px;padding:6px 10px}
+.brain-composer{display:flex;gap:9px;align-items:flex-end;border:1px solid #38383e;background:#111114;border-radius:10px;padding:9px}
+.brain-composer textarea{flex:1;min-width:0;resize:vertical;min-height:48px;max-height:140px;border:0;outline:0;background:transparent;color:#f5f3f5;font:12px inherit;line-height:1.8}
+.brain-composer>div{display:flex;gap:6px;flex-wrap:wrap}
+.brain-composer button,.brain-memory-form button{white-space:nowrap;font-size:10px;padding:9px 11px}
+.brain-skills{display:grid;gap:9px;max-height:390px;overflow:auto}
+.brain-skill-card{border:1px solid #34343a;background:#131315;border-radius:9px;padding:11px}
+.brain-skill-card strong{font-size:12px}
+.brain-skill-card p{font-size:10px;color:#aaa5ae;line-height:1.7;margin:5px 0}
+.brain-skill-card small{font-size:9px;color:#817d86}
+.brain-skill-card button{display:block;margin-top:8px;font-size:9px;padding:5px 9px}
+.brain-import-label{font-size:10px;padding:9px 11px;cursor:pointer;white-space:nowrap}
+.brain-library>.brain-muted{margin-top:10px}
+.brain-memory{grid-column:1/-1}
+.brain-memory-form{display:flex;gap:8px}
+.brain-memory-form input{flex:1;min-width:0;background:#111114;color:#eee;border:1px solid #38383e;border-radius:8px;padding:10px;font:12px inherit}
+.brain-memory-form button{font-size:10px}
+#brainMemoryList{display:grid;gap:7px;margin-top:12px}
+.brain-memory-item{display:flex;align-items:center;gap:10px;padding:9px 11px;background:#131315;border:1px solid #303035;border-radius:8px}
+.brain-memory-item span{flex:1;min-width:0;font-size:11px;overflow-wrap:anywhere;line-height:1.7}
+.brain-memory-item button{border:0;background:transparent;color:#ed7a82;font-size:20px;cursor:pointer}
+@media(max-width:850px){.brain-layout{grid-template-columns:1fr}.brain-memory{grid-column:auto}}
+@media(max-width:560px){.brain-panel{padding:12px}.brain-panel-heading{align-items:flex-start}.brain-composer{flex-direction:column;align-items:stretch}.brain-composer>div{justify-content:flex-end}.brain-memory-form{flex-direction:column}.brain-memory-form button{align-self:flex-start}}
