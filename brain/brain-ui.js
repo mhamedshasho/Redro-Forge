@@ -9,12 +9,12 @@ let skills = [];
 function readImported() {
   try {
     const data = JSON.parse(localStorage.getItem(SKILLS_KEY) || "[]");
-    return Array.isArray(data) ? data.filter((item) => item && typeof item.content === "string").slice(0, 40) : [];
+    return Array.isArray(data) ? data.filter((item) => item && typeof item.content === "string") .slice(0, 20) : [];
   } catch { return []; }
 }
 
 function persistImported() {
-  localStorage.setItem(SKILLS_KEY, JSON.stringify(skills.filter((skill) => skill.imported).slice(0, 40)));
+  localStorage.setItem(SKILLS_KEY, JSON.stringify(skills.filter((skill) => skill.imported).slice(0, 20)));
 }
 
 function renderSkills() {
@@ -131,15 +131,23 @@ async function submitMessage() {
 
 async function importFiles(files) {
   for (const file of Array.from(files || [])) {
-    if (!/\.md$/i.test(file.name) || file.size > 200000) continue;
+    if (!/\.md$/i.test(file.name) || file.size > 40000) continue;
     const markdown = await file.text();
     const skill = parseImportedSkill(file, markdown);
     skills = skills.filter((item) => item.id !== skill.id);
     skills.push(skill);
   }
-  persistImported();
+  if (skills.filter((skill) => skill.imported).length > 20) {
+    skills = [...skills.filter((skill) => !skill.imported), ...skills.filter((skill) => skill.imported).slice(-20)];
+  }
+  try {
+    persistImported();
+    $("brainImportStatus").textContent = "تم تحميل المهارات وحفظها محلياً. الحد الأقصى 20 ملفاً، و40 كيلوبايت لكل ملف.";
+  } catch {
+    skills = [...skills.filter((skill) => !skill.imported), ...readImported()];
+    $("brainImportStatus").textContent = "مساحة التخزين ممتلئة؛ احذف بعض المهارات المستوردة ثم حاول مجدداً.";
+  }
   renderSkills();
-  $("brainImportStatus").textContent = "تم تحميل المهارات وحفظها محلياً.";
 }
 
 async function initialize() {
