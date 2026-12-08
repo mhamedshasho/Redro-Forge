@@ -10,14 +10,15 @@ function setStatus(message, error = false) {
 function safeFileName(value) {
   return String(value || "")
     .trim()
-    .replace(/[\\/:*?"<>|\\u0000-\\u001f]/g, "-")
+    .replace(/[\\/:*?"<>|]/g, "-")
+    .replace(/[\u0000-\u001f]/g, "")
     .replace(/[. ]+$/g, "")
     .slice(0, 80) || "redro-file";
 }
 
 function buildHtml(source) {
-  if (/<!doctype\\s+html/i.test(source) || /<html[\\s>]/i.test(source)) return source;
-  return "<!doctype html>\\n<html lang=\\"ar\\" dir=\\"rtl\\">\\n<head>\\n<meta charset=\\"utf-8\\">\\n<meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\">\\n<title>REDRO File</title>\\n</head>\\n<body>\\n" + source + "\\n</body>\\n</html>";
+  if (/<!doctype\s+html/i.test(source) || /<html[\s>]/i.test(source)) return source;
+  return "<!doctype html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>REDRO File</title>\n</head>\n<body>\n" + source + "\n</body>\n</html>";
 }
 
 function prepareContent(format, source) {
@@ -55,7 +56,7 @@ function downloadFile() {
       csv: "text/csv;charset=utf-8",
       html: "text/html;charset=utf-8"
     }[format];
-    const blob = new Blob(["\\uFEFF", output], { type: mime });
+    const blob = new Blob(["\uFEFF", output], { type: mime });
     if (blob.size > MAX_FILE_SIZE) throw new Error("حجم الملف الناتج يتجاوز 1 ميغابايت.");
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -73,7 +74,7 @@ function downloadFile() {
 
 function updateExtension() {
   const format = $("studioFormat").value;
-  const current = $("studioFileName").value.replace(/\\.[^.]*$/, "");
+  const current = $("studioFileName").value.replace(/\.[^.]*$/, "");
   $("studioFileName").value = current || "my-file";
   setStatus("الصيغة المختارة: " + format.toUpperCase() + ". المحتوى يبقى على جهازك.");
 }
