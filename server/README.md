@@ -66,3 +66,20 @@ npm run desktop-agent
 ```bash
 node --test server/device-pairing.test.js
 ```
+
+
+## توصيل مزوّد ذكاء اصطناعي حقيقي
+
+الخادم يدعم واجهة OpenAI-compatible مع استدعاء الأدوات (tool calling). مثال إعداد DeepSeek:
+
+1. انسخ `.env.example` إلى ملف `.env` بجانب `docker-compose.yml`.
+2. ضع مفتاح المزود في `FORGE_LLM_API_KEY` داخل `.env` فقط.
+3. اترك `FORGE_LLM_BASE_URL=https://api.deepseek.com` واضبط `FORGE_DEFAULT_MODEL` على اسم نموذج متاح في حساب المزود ويدعم tool calling.
+4. شغّل الخادم عبر Docker Compose بعد تثبيت Docker.
+5. في واجهة GitHub Pages، أدخل عنوان HTTPS العام لخادم Forge API. يجب أن يسمح الخادم بأصل `https://mhamedshasho.github.io` عبر `FORGE_ALLOWED_ORIGINS`.
+
+يمكن استبدال DeepSeek بأي مزود OpenAI-compatible بتغيير `FORGE_LLM_BASE_URL` ومفتاحه واسم النموذج. يجب أن يدعم المزود endpoint `/v1/chat/completions` وحقول `tools` و`tool_calls` حتى تعمل أدوات قراءة وكتابة وفحص ملفات المستودع.
+
+**الأمان:** لا تضع المفتاح في HTML أو JavaScript أو GitHub Secrets المضمّنة في ملفات الواجهة. خزّنه كمتغير بيئة خاص على الخادم. ملف `.env` محلي ولا يُرفع إلى GitHub. مفتاح API قد يستهلك رصيداً مدفوعاً وفق تسعير المزود؛ لا توجد حصة مجانية أو استخدام غير محدود مضمون.
+
+**الوصول إلى المستودع:** عند تشغيل هذا الخادم من نسخة Forge المستنسخة، أدوات `inspect_workspace`, `read_file`, `read_files`, `search_files`, `write_file`, و`check_workspace` تعمل ضمن مجلد نسخة المستودع الموجودة على الخادم. التعديلات تبقى في تلك النسخة؛ لا يتم دفعها تلقائياً إلى GitHub. استخدم Git لمراجعتها ورفعها بشكل منفصل.
