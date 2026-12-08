@@ -171,3 +171,18 @@ input:focus,textarea:focus,select:focus,.requirements-panel textarea:focus,.lice
 .brain-memory-item button{border:0;background:transparent;color:#ed7a82;font-size:20px;cursor:pointer}
 @media(max-width:850px){.brain-layout{grid-template-columns:1fr}.brain-memory{grid-column:auto}}
 @media(max-width:560px){.brain-panel{padding:12px}.brain-panel-heading{align-items:flex-start}.brain-composer{flex-direction:column;align-items:stretch}.brain-composer>div{justify-content:flex-end}.brain-memory-form{flex-direction:column}.brain-memory-form button{align-self:flex-start}}
+
+
+.file-studio-panel{max-width:760px;margin:20px auto;border:1px solid #303035;background:#19191c;border-radius:14px;padding:20px}
+.file-studio-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.file-studio-heading h3{font-size:17px;margin:4px 0}
+.file-studio-heading p{font-size:11px;color:#92909a;margin:0}
+.file-studio-controls{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px;margin-bottom:14px}
+.file-studio-controls label,.file-studio-editor-label{display:grid;gap:7px;color:#b8b5bd;font-size:10px}
+.file-studio-controls input,.file-studio-controls select{width:100%;min-width:0;padding:11px;border-radius:8px;background:#111114;color:#eee;border:1px solid #38383e}
+.file-studio-panel textarea{width:100%;min-height:180px;resize:vertical;padding:13px;border-radius:9px;background:#111114;color:#eee;border:1px solid #38383e;font:12px/1.8 ui-monospace,monospace;direction:auto}
+.file-studio-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.file-studio-footer span{font-size:10px;color:#99949f;line-height:1.7}
+.file-studio-footer span.error{color:#f18a91}
+.file-studio-footer button{white-space:nowrap}
+@media(max-width:560px){.file-studio-panel{padding:13px}.file-studio-controls{grid-template-columns:1fr}.file-studio-footer{align-items:stretch;flex-direction:column}.file-studio-footer button{width:100%}.file-studio-heading{align-items:flex-start}}
