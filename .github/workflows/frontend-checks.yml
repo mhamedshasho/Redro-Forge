@@ -7,12 +7,17 @@ on:
       - "index.html"
       - "styles.css"
       - "sw.js"
+      - "brain/**"
+      - "skills/**"
       - ".github/workflows/frontend-checks.yml"
   pull_request:
     paths:
       - "app.js"
       - "index.html"
       - "styles.css"
+      - "sw.js"
+      - "brain/**"
+      - "skills/**"
       - ".github/workflows/frontend-checks.yml"
   workflow_dispatch:
 
@@ -29,6 +34,9 @@ jobs:
           node-version: "22"
       - name: Check JavaScript syntax
         run: node --check app.js
+      - name: Check Forge Brain module syntax
+        run: |
+          for file in brain/*.js; do node --input-type=module --check < "$file"; done
       - name: Verify essential voice and chat controls
         run: |
           grep -q 'id="voiceStatus"' index.html
