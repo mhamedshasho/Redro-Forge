@@ -31,7 +31,8 @@ public sealed class LocalTlsHostTests
 
         await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
         {
-            TargetHost = host.Address.ToString()
+            TargetHost = host.Address.ToString(),
+            EnabledSslProtocols = SslProtocols.Tls12
         });
 
         var request = Encoding.ASCII.GetBytes("GET /health HTTP/1.1\r\nHost: redro-forge\r\nConnection: close\r\n\r\n");
