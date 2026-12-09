@@ -5,3 +5,4 @@ tessdata/
 .tesseract-cache/
 node_modules/
 /data/
+/logs/

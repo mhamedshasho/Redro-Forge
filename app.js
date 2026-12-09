@@ -363,10 +363,23 @@ function openSidebar() {
 }
 
 const API_ORIGIN_STORAGE_KEY = "redro-forge-api-origin-v1";
+function getQueryApiOrigin() {
+  try {
+    const raw = new URLSearchParams(window.location.search).get("api");
+    if (!raw) return "";
+    const parsed = new URL(raw);
+    const localHost = ["localhost", "127.0.0.1"].includes(parsed.hostname);
+    return localHost && ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password
+      ? parsed.origin
+      : "";
+  } catch {
+    return "";
+  }
+}
 function getApiOrigin() {
   const saved = localStorage.getItem(API_ORIGIN_STORAGE_KEY) || "";
   const meta = document.querySelector('meta[name="redro-api-origin"]')?.content || "";
-  return String(saved || meta).trim().replace(/\/$/, "");
+  return String(getQueryApiOrigin() || saved || meta).trim().replace(/\/$/, "");
 }
 const apiUrl = (path) => getApiOrigin() + path;
 let agentReady = false;
