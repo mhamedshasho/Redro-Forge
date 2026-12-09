@@ -705,15 +705,15 @@ async function runAgent(prompt, history, desktopSessionId) {
   throw new Error("توقف الوكيل عند حد جولات التنفيذ الآمن");
 }
 
-const staticFiles = new Set(["/index.html", "/styles.css", "/app.js", "/manifest.webmanifest", "/sw.js", "/manus-routes.json"]);
-const mimeTypes = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+const staticFiles = new Set(["/index.html", "/pair.html", "/styles.css", "/app.js", "/file-studio.js", "/image-studio.js", "/pair.js", "/manifest.webmanifest", "/sw.js", "/manus-routes.json"]);
+const mimeTypes = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json", ".md": "text/markdown; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 
 async function serveApp(res, pathname) {
   let safeUrlPath;
   try { safeUrlPath = decodeURIComponent(pathname); } catch { return send(res, 400, { error: "مسار غير صالح" }); }
   if (safeUrlPath === "/") safeUrlPath = "/index.html";
-  const assetPath = safeUrlPath.startsWith("/assets/") && /^\/assets\/[a-zA-Z0-9._-]+$/.test(safeUrlPath);
-  if (!staticFiles.has(safeUrlPath) && !assetPath) return send(res, 404, { error: "Not found" });
+  const localAssetPath = /^(\/(assets|brain|skills)\/)[a-zA-Z0-9._/-]+$/.test(safeUrlPath) && !safeUrlPath.includes("..") && !safeUrlPath.endsWith("/");
+  if (!staticFiles.has(safeUrlPath) && !localAssetPath) return send(res, 404, { error: "Not found" });
   const absolute = path.resolve(appRoot, "." + safeUrlPath);
   if (!absolute.startsWith(appRoot + path.sep)) return send(res, 403, { error: "Forbidden" });
   try {

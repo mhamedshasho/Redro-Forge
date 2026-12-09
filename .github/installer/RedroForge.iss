@@ -32,6 +32,18 @@ Source: "..\..\Start-RedroForge.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\Start-RedroForge.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\Start-RedroForge-DeepSeek.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\desktop-permissions.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\index.html"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\styles.css"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\file-studio.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\image-studio.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\pair.html"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\pair.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\manifest.webmanifest"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\sw.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\brain\*"; DestDir: "{app}\brain"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\skills\*"; DestDir: "{app}\skills"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Redro Forge Companion"; Filename: "{app}\{#AppExeName}"

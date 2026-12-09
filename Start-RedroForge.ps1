@@ -8,7 +8,8 @@ $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $serverRoot = Join-Path $repoRoot "server"
 $dataRoot = Join-Path $repoRoot "data"
 $logRoot = Join-Path $repoRoot "logs"
-$model = if ($Provider -eq "deepseek") { "deepseek-flash" } else { "qwen2.5:3b" }
+$ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+$model = if ($Provider -eq "deepseek") { "deepseek-flash" } elseif ($env:FORGE_LOCAL_MODEL) { $env:FORGE_LOCAL_MODEL } elseif ($ramGB -le 8) { "qwen2.5:1.5b" } else { "qwen2.5:3b" }
 $apiOrigin = "http://127.0.0.1:3000"
 
 if (-not (Test-Path (Join-Path $serverRoot "server.js"))) {
@@ -67,7 +68,7 @@ if (-not (Test-Path $desktopTokenPath)) { Set-Content -Path $desktopTokenPath -V
 $env:FORGE_DESKTOP_PORT = "4317"
 $env:FORGE_DESKTOP_TOKEN = $desktopToken
 $env:FORGE_DESKTOP_WORKSPACE = $repoRoot
-$env:FORGE_WEB_ORIGIN = "https://mhamedshasho.github.io"
+$env:FORGE_WEB_ORIGIN = "http://127.0.0.1:3000"
 
 if ($Provider -eq "local" -and -not (Get-Process -Name "ollama" -ErrorAction SilentlyContinue)) {
     Write-Host "تشغيل Ollama..." -ForegroundColor Cyan
@@ -121,7 +122,7 @@ $env:NODE_ENV = "development"
 $env:HOST = "127.0.0.1"
 $env:PORT = "3000"
 $env:FORGE_DATA_DIR = $dataRoot
-$env:FORGE_ALLOWED_ORIGINS = "https://mhamedshasho.github.io"
+$env:FORGE_ALLOWED_ORIGINS = "http://127.0.0.1:3000,http://localhost:3000,https://mhamedshasho.github.io"
 if ($Provider -eq "local") {
     $env:FORGE_LLM_BASE_URL = "http://127.0.0.1:11434/v1"
     $env:FORGE_LLM_API_KEY = "ollama"
@@ -158,6 +159,6 @@ if (-not $health -or -not $health.agentReady) {
 
 Write-Host "Redro Forge يعمل محليًا باستخدام $model." -ForegroundColor Green
 Write-Host "الذاكرة: $dataRoot" -ForegroundColor Green
-$webUrl = "https://mhamedshasho.github.io/Redro-Forge/?api=$([uri]::EscapeDataString($apiOrigin))#desktopToken=$([uri]::EscapeDataString($desktopToken))"
+$webUrl = "$apiOrigin/?api=$([uri]::EscapeDataString($apiOrigin))#desktopToken=$([uri]::EscapeDataString($desktopToken))"
 Start-Process $webUrl
 Write-Host "يمكنك الآن إغلاق هذه النافذة؛ ستبقى الخدمات المحلية تعمل." -ForegroundColor Yellow
