@@ -61,7 +61,8 @@ const desktopToolDefinitions = [
   { type: "function", function: { name: "desktop_list_files", description: "استعرض ملفات ومجلدات مساحة العمل المحددة على لابتوب المستخدم عبر Desktop Agent المتصل.", parameters: { type: "object", properties: { path: { type: "string", description: "مسار مجلد نسبي، الافتراضي ." } }, additionalProperties: false } } },
   { type: "function", function: { name: "desktop_read_file", description: "اقرأ ملفاً نصياً من لابتوب المستخدم. يجب قراءة الملف قبل تعديله.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false } } },
   { type: "function", function: { name: "desktop_write_file", description: "أنشئ ملفاً أو عدّل ملفاً على لابتوب المستخدم. للملفات الموجودة يجب تمرير expectedSha256 من نتيجة القراءة السابقة.", parameters: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, expectedSha256: { type: "string" } }, required: ["path", "content"], additionalProperties: false } } },
-  { type: "function", function: { name: "desktop_run_task", description: "شغّل npm script محدداً على لابتوب المستخدم. المتاح build أو test أو lint فقط، وسيظهر تأكيد للمستخدم قبل التنفيذ.", parameters: { type: "object", properties: { task: { type: "string", enum: ["build", "test", "lint"] } }, required: ["task"], additionalProperties: false } } }
+  { type: "function", function: { name: "desktop_run_task", description: "شغّل npm script محدداً على لابتوب المستخدم. المتاح build أو test أو lint فقط، وسيظهر تأكيد للمستخدم قبل التنفيذ.", parameters: { type: "object", properties: { task: { type: "string", enum: ["build", "test", "lint"] } }, required: ["task"], additionalProperties: false } } },
+  { type: "function", function: { name: "desktop_open_application", description: "افتح تطبيقاً مسموحاً على Windows بعد طلب تأكيد صريح من المستخدم. التطبيقات المتاحة Corel Draw وNotepad والآلة الحاسبة.", parameters: { type: "object", properties: { application: { type: "string", enum: ["coreldraw", "notepad", "calculator"] } }, required: ["application"], additionalProperties: false } } }
 ];
 
 const toolDefinitions = [
@@ -577,7 +578,7 @@ async function executeTool(name, args, state, desktopSessionId) {
     if (args.expectedSha256 && state.desktopReadFiles.get(args.path) !== args.expectedSha256) throw new Error("يجب قراءة الملف على اللابتوب في المهمة الحالية قبل تعديله، واستخدام بصمة القراءة نفسها.");
     return requestDesktopTool(desktopSessionId, name, args);
   }
-  if (name === "desktop_list_files" || name === "desktop_run_task" || name === "desktop_system_diagnostics") return requestDesktopTool(desktopSessionId, name, args);
+  if (name === "desktop_open_application" || name === "desktop_list_files" || name === "desktop_run_task" || name === "desktop_system_diagnostics") return requestDesktopTool(desktopSessionId, name, args);
   throw new Error("أداة غير معروفة: " + name);
 }
 

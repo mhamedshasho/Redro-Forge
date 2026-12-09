@@ -1176,6 +1176,17 @@ async function desktopExecuteJob(config, job) {
       body: JSON.stringify({ task, confirm: true })
     });
   }
+  if (job.action === "desktop_open_application") {
+    const application = String(args.application || "");
+    const labels = { coreldraw: "Corel Draw", notepad: "Notepad", calculator: "الآلة الحاسبة" };
+    if (!labels[application] || !window.confirm("سيتم فتح " + labels[application] + " على الكمبيوتر. هل توافق؟")) {
+      return { ok: false, error: "رفض المستخدم فتح التطبيق" };
+    }
+    return await desktopLocalRequest(config, "/applications/open", {
+      method: "POST",
+      body: JSON.stringify({ application, confirm: true })
+    });
+  }
   throw new Error("عملية Desktop Agent غير معروفة");
 }
 
@@ -1303,6 +1314,15 @@ try {
   if (savedDesktopConfig) {
     $("desktopUrl").value = typeof savedDesktopConfig.url === "string" ? savedDesktopConfig.url : "http://127.0.0.1:4317";
     $("desktopToken").value = typeof savedDesktopConfig.token === "string" ? savedDesktopConfig.token : "";
+  }
+  const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const launcherToken = fragment.get("desktopToken") || "";
+  if (launcherToken.length >= 32) {
+    $("desktopUrl").value = "http://127.0.0.1:4317";
+    $("desktopToken").value = launcherToken;
+    saveDesktopConfig();
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    setTimeout(() => connectDesktop(), 0);
   }
 } catch {}
 

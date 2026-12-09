@@ -10,7 +10,6 @@ $dataRoot = Join-Path $repoRoot "data"
 $logRoot = Join-Path $repoRoot "logs"
 $model = if ($Provider -eq "deepseek") { "deepseek-flash" } else { "qwen2.5:3b" }
 $apiOrigin = "http://127.0.0.1:3000"
-$webUrl = "https://mhamedshasho.github.io/Redro-Forge/?api=$([uri]::EscapeDataString($apiOrigin))"
 
 if (-not (Test-Path (Join-Path $serverRoot "server.js"))) {
     throw "افتح Start-RedroForge.cmd من داخل مجلد Redro-Forge الكامل، وليس بعد نسخ الملف وحده. يجب أن ترى مجلد server بجانب هذا الملف."
@@ -60,6 +59,16 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 Require-Command "node" "ثبّت Node.js من https://nodejs.org/ ثم شغّل الملف مرة أخرى."
 Require-Command "npm" "ثبّت Node.js من https://nodejs.org/ ثم شغّل الملف مرة أخرى."
 
+$desktopTokenPath = Join-Path $dataRoot "desktop-token.txt"
+$desktopToken = if (Test-Path $desktopTokenPath) { (Get-Content $desktopTokenPath -Raw).Trim() } else { (& node -e "console.log(require('crypto').randomBytes(32).toString('hex'))").Trim() }
+if ($desktopToken.Length -lt 32) { throw "تعذر إنشاء رمز جسر الكمبيوتر المحلي." }
+if (-not (Test-Path $desktopTokenPath)) { Set-Content -Path $desktopTokenPath -Value $desktopToken -NoNewline }
+
+$env:FORGE_DESKTOP_PORT = "4317"
+$env:FORGE_DESKTOP_TOKEN = $desktopToken
+$env:FORGE_DESKTOP_WORKSPACE = $repoRoot
+$env:FORGE_WEB_ORIGIN = "https://mhamedshasho.github.io"
+
 if ($Provider -eq "local" -and -not (Get-Process -Name "ollama" -ErrorAction SilentlyContinue)) {
     Write-Host "تشغيل Ollama..." -ForegroundColor Cyan
     Start-Process -FilePath "ollama" -ArgumentList "serve" -WindowStyle Minimized
@@ -91,6 +100,22 @@ if (-not (Test-Path (Join-Path $serverRoot "node_modules"))) {
     Push-Location $serverRoot
     try { npm install --omit=dev } finally { Pop-Location }
 }
+
+$desktopHealth = $null
+try { $desktopHealth = Invoke-RestMethod -Uri "http://127.0.0.1:4317/health" -Headers @{ Authorization = "Bearer $desktopToken" } -TimeoutSec 2 } catch { }
+if (-not $desktopHealth) {
+    Write-Host "تشغيل جسر الكمبيوتر المحلي..." -ForegroundColor Cyan
+    $desktopStdout = Join-Path $logRoot "desktop-agent.log"
+    $desktopStderr = Join-Path $logRoot "desktop-agent-error.log"
+    Start-Process -FilePath "node" -ArgumentList "server/desktop-agent.js" -WorkingDirectory $repoRoot -RedirectStandardOutput $desktopStdout -RedirectStandardError $desktopStderr -WindowStyle Minimized | Out-Null
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        try {
+            $desktopHealth = Invoke-RestMethod -Uri "http://127.0.0.1:4317/health" -Headers @{ Authorization = "Bearer $desktopToken" } -TimeoutSec 2
+            break
+        } catch { Start-Sleep -Seconds 1 }
+    }
+}
+if (-not $desktopHealth) { throw "لم يبدأ جسر الكمبيوتر. راجع logs/desktop-agent-error.log." }
 
 $env:NODE_ENV = "development"
 $env:HOST = "127.0.0.1"
@@ -133,5 +158,6 @@ if (-not $health -or -not $health.agentReady) {
 
 Write-Host "Redro Forge يعمل محليًا باستخدام $model." -ForegroundColor Green
 Write-Host "الذاكرة: $dataRoot" -ForegroundColor Green
+$webUrl = "https://mhamedshasho.github.io/Redro-Forge/?api=$([uri]::EscapeDataString($apiOrigin))#desktopToken=$([uri]::EscapeDataString($desktopToken))"
 Start-Process $webUrl
 Write-Host "يمكنك الآن إغلاق هذه النافذة؛ ستبقى الخدمات المحلية تعمل." -ForegroundColor Yellow

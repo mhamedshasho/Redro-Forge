@@ -177,6 +177,33 @@ async function runApprovedTask(task, confirmed) {
   return { ok: true, task, stdout: String(result.stdout || "").slice(-12000), stderr: String(result.stderr || "").slice(-12000) };
 }
 
+async function findApplication(app) {
+  if (process.platform !== "win32") throw Object.assign(new Error("Application launch is available only on Windows 10/11"), { status: 400 });
+  if (app === "notepad") return "notepad.exe";
+  if (app === "calculator") return "calc.exe";
+  if (app !== "coreldraw") throw Object.assign(new Error("Application is not allowlisted"), { status: 400 });
+  const roots = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].filter(Boolean);
+  for (const root of roots) {
+    const corelRoot = path.join(root, "Corel");
+    const folders = await readdir(corelRoot, { withFileTypes: true }).catch(() => []);
+    for (const folder of folders.filter((entry) => entry.isDirectory()).sort((a, b) => b.name.localeCompare(a.name))) {
+      for (const relative of ["Programs64/CorelDRW.exe", "Programs/CorelDRW.exe"]) {
+        const candidate = path.join(corelRoot, folder.name, ...relative.split("/"));
+        try { await stat(candidate); return candidate; } catch { }
+      }
+    }
+  }
+  throw Object.assign(new Error("لم يتم العثور على Corel Draw في مجلدات Corel القياسية."), { status: 404 });
+}
+
+async function openApplication(app, confirmed) {
+  if (confirmed !== true) throw Object.assign(new Error("Explicit confirmation is required"), { status: 403 });
+  const executable = await findApplication(app);
+  const escaped = executable.replace(/'/g, "''");
+  await execFileAsync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", `Start-Process -FilePath '${escaped}'`], { timeout: 10000, windowsHide: true, shell: false });
+  return { ok: true, application: app, executable };
+}
+
 const server = http.createServer(async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") {
@@ -211,6 +238,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/tasks/run") {
       const body = await bodyJson(req);
       return send(res, 200, await runApprovedTask(body.task, body.confirm === true));
+    }
+    if (req.method === "POST" && url.pathname === "/applications/open") {
+      const body = await bodyJson(req);
+      return send(res, 200, await openApplication(body.application, body.confirm === true));
     }
     return send(res, 404, { ok: false, error: "Not found" });
   } catch (error) {
