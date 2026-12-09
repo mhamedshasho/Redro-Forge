@@ -75,7 +75,7 @@ public sealed class OneTimePairingCodeServiceTests
             .Select(_ => Task.Run(() => service.TryConsume(code)));
         var results = await Task.WhenAll(attempts);
 
-        Assert.Single(results.Where(result => result));
+        Assert.Single(results, result => result);
     }
 
     private sealed class ManualTimeProvider : TimeProvider
