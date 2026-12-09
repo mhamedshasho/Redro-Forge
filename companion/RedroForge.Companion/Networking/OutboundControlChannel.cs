@@ -1,5 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
+using System.Text.Json;
+using RedroForge.Companion.Security;
 
 namespace RedroForge.Companion.Networking;
 
@@ -29,14 +31,17 @@ public sealed class OutboundControlChannel : IAsyncDisposable
 {
     private readonly Uri _endpoint;
     private readonly Func<CancellationToken, Task<string?>> _credentialProvider;
+    private readonly Func<SessionRequest, CancellationToken, Task<SessionGrant?>>? _sessionApproval;
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private CancellationTokenSource? _runCancellation;
     private Task? _runTask;
     private volatile ControlChannelState _state = ControlChannelState.Stopped;
+    private readonly ControlMessageGuard _messageGuard = new();
 
     public OutboundControlChannel(
         Uri endpoint,
-        Func<CancellationToken, Task<string?>> credentialProvider)
+        Func<CancellationToken, Task<string?>> credentialProvider,
+        Func<SessionRequest, CancellationToken, Task<SessionGrant?>>? sessionApproval = null)
     {
         if (endpoint is null) throw new ArgumentNullException(nameof(endpoint));
         if (endpoint.Scheme != Uri.UriSchemeWss)
@@ -44,6 +49,7 @@ public sealed class OutboundControlChannel : IAsyncDisposable
 
         _endpoint = endpoint;
         _credentialProvider = credentialProvider ?? throw new ArgumentNullException(nameof(credentialProvider));
+        _sessionApproval = sessionApproval;
     }
 
     public event EventHandler<ControlChannelStatusEventArgs>? StatusChanged;
@@ -138,7 +144,7 @@ public sealed class OutboundControlChannel : IAsyncDisposable
         }
     }
 
-    private static async Task ReceiveUntilClosedAsync(ClientWebSocket socket, CancellationToken cancellationToken)
+    private async Task ReceiveUntilClosedAsync(ClientWebSocket socket, CancellationToken cancellationToken)
     {
         var buffer = new byte[16 * 1024];
         while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
@@ -162,12 +168,73 @@ public sealed class OutboundControlChannel : IAsyncDisposable
             while (!result.EndOfMessage);
 
             var payload = Encoding.UTF8.GetString(message.ToArray());
-            if (payload == "ping")
+            if (!_messageGuard.TryAccept(payload, out var envelope, out var error))
+                throw new WebSocketException("Invalid control message: " + error);
+            if (envelope?.Type == "ping")
             {
-                var response = Encoding.UTF8.GetBytes("pong");
-                await socket.SendAsync(new ArraySegment<byte>(response), WebSocketMessageType.Text, true, cancellationToken);
+                await SendResultAsync(socket, envelope, new { ok = true, replyTo = envelope.Nonce }, cancellationToken);
+            }
+            else if (envelope?.Type == "session_request")
+            {
+                var request = ParseSessionRequest(envelope);
+                var grant = request is not null && _sessionApproval is not null
+                    ? await _sessionApproval(request, cancellationToken)
+                    : null;
+                await SendResultAsync(socket, envelope, new
+                {
+                    ok = grant is not null,
+                    granted = grant?.Capabilities.Select(capability => capability.ToString()).ToArray() ?? [],
+                    expiresAt = grant?.ExpiresAt,
+                    reason = request is null ? "invalid_session_request" :
+                        _sessionApproval is null ? "local_approval_unavailable" :
+                        grant is null ? "local_approval_denied" : null,
+                    replyTo = envelope.Nonce
+                }, cancellationToken);
+            }
+            else if (envelope?.Type == "command")
+            {
+                await SendResultAsync(socket, envelope, new
+                {
+                    ok = false,
+                    reason = "command_execution_not_enabled",
+                    replyTo = envelope.Nonce
+                }, cancellationToken);
             }
         }
+    }
+
+    private static SessionRequest? ParseSessionRequest(ControlEnvelope envelope)
+    {
+        try
+        {
+            var payload = envelope.Payload;
+            var capabilities = payload.GetProperty("capabilities").EnumerateArray()
+                .Select(value => Enum.Parse<SessionCapability>(value.GetString() ?? string.Empty, true))
+                .ToHashSet();
+            var deviceLabel = payload.GetProperty("deviceLabel").GetString() ?? string.Empty;
+            var expiresAt = payload.GetProperty("expiresAt").GetDateTimeOffset();
+            return new SessionRequest(envelope.SessionId, deviceLabel, capabilities, expiresAt);
+        }
+        catch (Exception) { return null; }
+    }
+
+    private static async Task SendResultAsync(
+        ClientWebSocket socket,
+        ControlEnvelope request,
+        object payload,
+        CancellationToken cancellationToken)
+    {
+        var response = JsonSerializer.Serialize(new
+        {
+            v = 1,
+            type = "command_result",
+            sessionId = request.SessionId,
+            nonce = Convert.ToBase64String(Guid.NewGuid().ToByteArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_'),
+            ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            payload
+        });
+        var responseBytes = Encoding.UTF8.GetBytes(response);
+        await socket.SendAsync(new ArraySegment<byte>(responseBytes), WebSocketMessageType.Text, true, cancellationToken);
     }
 
     private void SetState(ControlChannelState state, string message)
