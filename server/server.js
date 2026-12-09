@@ -739,6 +739,10 @@ const server = http.createServer(async (req, res) => {
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
   if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, devicePairing: { enabled: devicePairingEnabled, storage: pairingStorage, environment: env.NODE_ENV || "development", reason: devicePairingEnabled ? null : "persistent-storage-required" }, memory: { enabled: Boolean(conversationStore), storage: conversationStore?.storage || "unavailable", databasePath: conversationStore?.databasePath || null }, brain: { enabled: Boolean(brainStore), storage: brainStore?.storage || "unavailable", databasePath: brainStore?.databasePath || null }, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
   if (req.method === "GET" && url.pathname === "/api/brain/lessons") return send(res, 200, { ok: true, lessons: brainStore ? brainStore.pendingLessons(url.searchParams.get("limit")) : [] });
+  if (req.method === "POST" && url.pathname === "/api/brain/memory") {
+    try { const body = await readJson(req); return send(res, 201, brainStore.remember(body.kind || "user", body.content, body.source || "user")); }
+    catch (error) { return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر حفظ الذاكرة") }); }
+  }
   if (req.method === "POST" && url.pathname === "/api/brain/lessons/review") {
     try { const body = await readJson(req); return send(res, 200, brainStore.reviewLesson(body.id, body.status)); }
     catch (error) { return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر مراجعة الدرس") }); }

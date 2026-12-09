@@ -6,6 +6,13 @@ const $ = (id) => document.getElementById(id);
 const SKILLS_KEY = "redro-forge-brain-imported-skills-v1";
 let skills = [];
 
+function forgeApi() {
+  try {
+    const value = new URLSearchParams(window.location.search).get("api");
+    return value ? value.replace(/\/$/, "") : "";
+  } catch { return ""; }
+}
+
 function readImported() {
   try {
     const data = JSON.parse(localStorage.getItem(SKILLS_KEY) || "[]");
@@ -74,6 +81,59 @@ function renderMemory() {
     row.append(content, remove);
     list.append(row);
   });
+}
+
+function renderLessons(lessons) {
+  const list = $("brainLessonList");
+  list.replaceChildren();
+  if (!lessons.length) {
+    const empty = document.createElement("p");
+    empty.className = "brain-muted";
+    empty.textContent = "لا توجد دروس معلّقة حالياً.";
+    list.append(empty);
+    return;
+  }
+  lessons.forEach((lesson) => {
+    const card = document.createElement("article");
+    card.className = "brain-skill-card";
+    const title = document.createElement("strong");
+    title.textContent = lesson.title;
+    const body = document.createElement("p");
+    body.textContent = lesson.lesson;
+    const actions = document.createElement("div");
+    actions.className = "brain-memory-form";
+    for (const status of ["approved", "rejected"]) {
+      const button = document.createElement("button");
+      button.className = status === "approved" ? "primary-btn" : "secondary-btn";
+      button.type = "button";
+      button.textContent = status === "approved" ? "اعتماد" : "رفض";
+      button.addEventListener("click", () => reviewLesson(lesson.id, status).catch(() => {}));
+      actions.append(button);
+    }
+    card.append(title, body, actions);
+    list.append(card);
+  });
+}
+
+async function loadLessons() {
+  const api = forgeApi();
+  if (!api) return;
+  try {
+    const response = await fetch(api + "/api/brain/lessons", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || "تعذر تحميل الدروس");
+    renderLessons(Array.isArray(data.lessons) ? data.lessons : []);
+  } catch {
+    $("brainLessonList").innerHTML = '<p class="brain-muted">تعذر الاتصال بذاكرة Forge المحلية.</p>';
+  }
+}
+
+async function reviewLesson(id, status) {
+  const api = forgeApi();
+  if (!api) return;
+  const response = await fetch(api + "/api/brain/lessons/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status }) });
+  if (!response.ok) throw new Error("تعذر تحديث الدرس");
+  await loadLessons();
 }
 
 function addMessage(role, text, matches = []) {
@@ -167,7 +227,10 @@ async function initialize() {
   }));
   $("brainSaveMemory").addEventListener("click", () => {
     try {
-      saveMemory($("brainMemoryInput").value);
+      const value = $("brainMemoryInput").value;
+      saveMemory(value);
+      const api = forgeApi();
+      if (api && value.trim()) fetch(api + "/api/brain/memory", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "user-preference", content: value, source: "brain-ui" }) }).catch(() => {});
       $("brainMemoryInput").value = "";
       renderMemory();
       $("brainMemoryStatus").textContent = "انحفظت المعلومة على هالجهاز.";
@@ -176,6 +239,7 @@ async function initialize() {
     }
   });
   $("brainClearChat").addEventListener("click", () => $("brainConversation").replaceChildren());
+  $("brainRefreshLessons").addEventListener("click", () => loadLessons());
   $("brainVoiceInput").addEventListener("click", () => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
@@ -194,6 +258,7 @@ async function initialize() {
     recognition.start();
     $("brainVoiceStatus").textContent = "عم اسمعك...";
   });
+  await loadLessons();
 }
 
 initialize().catch(() => {
