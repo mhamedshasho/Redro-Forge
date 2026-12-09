@@ -14,6 +14,7 @@ public sealed class MainForm : Form
     private readonly Label _details;
     private readonly Button _stopButton;
     private readonly SessionAuthorizationService _authorization = new();
+    private readonly SafeCommandExecutor _commandExecutor;
     private readonly LocalWorkspaceStore _workspaceStore = new();
     private readonly Label _storageStatus;
     private readonly Label _readinessStatus;
@@ -35,6 +36,7 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
+        _commandExecutor = new SafeCommandExecutor(_authorization);
         Text = "REDRO FORGE · Companion";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(520, 440);
@@ -629,4 +631,24 @@ public sealed class MainForm : Form
             _details.Text = "تعذّر فحص مساحة العمل المحلية: " + ex.Message;
         }
     }
+
+    public Task<SessionGrant?> RequestSessionApprovalAsync(
+        SessionRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested || IsDisposed)
+            return Task.FromResult<SessionGrant?>(null);
+
+        if (!InvokeRequired)
+            return Task.FromResult(_authorization.RequestLocalApproval(request, this));
+
+        var grant = (SessionGrant?)Invoke(new Func<SessionGrant?>(() =>
+            _authorization.RequestLocalApproval(request, this)));
+        return Task.FromResult(grant);
+    }
+
+    public Task<CommandExecutionResult> ExecuteCommandAsync(
+        ControlEnvelope envelope,
+        CancellationToken cancellationToken = default) =>
+        _commandExecutor.ExecuteAsync(envelope, cancellationToken);
 }

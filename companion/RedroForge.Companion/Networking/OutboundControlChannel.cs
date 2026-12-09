@@ -32,6 +32,7 @@ public sealed class OutboundControlChannel : IAsyncDisposable
     private readonly Uri _endpoint;
     private readonly Func<CancellationToken, Task<string?>> _credentialProvider;
     private readonly Func<SessionRequest, CancellationToken, Task<SessionGrant?>>? _sessionApproval;
+    private readonly Func<ControlEnvelope, CancellationToken, Task<CommandExecutionResult>>? _commandHandler;
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private CancellationTokenSource? _runCancellation;
     private Task? _runTask;
@@ -41,7 +42,8 @@ public sealed class OutboundControlChannel : IAsyncDisposable
     public OutboundControlChannel(
         Uri endpoint,
         Func<CancellationToken, Task<string?>> credentialProvider,
-        Func<SessionRequest, CancellationToken, Task<SessionGrant?>>? sessionApproval = null)
+        Func<SessionRequest, CancellationToken, Task<SessionGrant?>>? sessionApproval = null,
+        Func<ControlEnvelope, CancellationToken, Task<CommandExecutionResult>>? commandHandler = null)
     {
         if (endpoint is null) throw new ArgumentNullException(nameof(endpoint));
         if (endpoint.Scheme != Uri.UriSchemeWss)
@@ -50,6 +52,7 @@ public sealed class OutboundControlChannel : IAsyncDisposable
         _endpoint = endpoint;
         _credentialProvider = credentialProvider ?? throw new ArgumentNullException(nameof(credentialProvider));
         _sessionApproval = sessionApproval;
+        _commandHandler = commandHandler;
     }
 
     public event EventHandler<ControlChannelStatusEventArgs>? StatusChanged;
@@ -193,10 +196,14 @@ public sealed class OutboundControlChannel : IAsyncDisposable
             }
             else if (envelope?.Type == "command")
             {
+                var result = _commandHandler is null
+                    ? CommandExecutionResult.Denied("command_execution_not_enabled")
+                    : await _commandHandler(envelope, cancellationToken);
                 await SendResultAsync(socket, envelope, new
                 {
-                    ok = false,
-                    reason = "command_execution_not_enabled",
+                    ok = result.Ok,
+                    result = result.Result,
+                    reason = result.Reason,
                     replyTo = envelope.Nonce
                 }, cancellationToken);
             }
