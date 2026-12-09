@@ -12,6 +12,8 @@ on:
       - "server/sqlite-device-pairing-store.test.js"
       - "server/package.json"
       - "server/package-lock.json"
+      - "server/control-channel.js"
+      - "server/control-channel.test.js"
       - "Dockerfile"
       - "docker-compose.yml"
       - ".dockerignore"
@@ -28,6 +30,8 @@ on:
       - "server/device-pairing.test.js"
       - "server/sqlite-device-pairing-store.js"
       - "server/sqlite-device-pairing-store.test.js"
+      - "server/control-channel.js"
+      - "server/control-channel.test.js"
       - "app.js"
       - ".github/workflows/device-pairing-tests.yml"
   workflow_dispatch:
@@ -43,10 +47,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - run: npm ci --ignore-scripts
+        working-directory: server
       - run: node --check app.js
       - run: node --check pair.js
       - run: node --check server/server.js
       - run: node --check server/conversation-store.js
       - run: node --check server/sqlite-device-pairing-store.js
-      - run: node --test server/device-pairing.test.js server/sqlite-device-pairing-store.test.js server/conversation-store.test.js
+      - run: node --test server/control-channel.test.js server/device-pairing.test.js server/sqlite-device-pairing-store.test.js server/conversation-store.test.js
       - run: docker build -t redro-forge:test .

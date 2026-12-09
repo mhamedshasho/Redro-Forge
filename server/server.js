@@ -10,6 +10,7 @@ import { getCachedResponse, setCachedResponse, sendLangfuseTrace, tokenBudgetFor
 import { startDevicePairing, claimDevicePairing, getPairingStatus, verifyDeviceToken, revokeDeviceToken } from "./device-pairing.js";
 import { createSqlitePairingStore } from "./sqlite-device-pairing-store.js";
 import { createConversationStore } from "./conversation-store.js";
+import { createControlChannelHub } from "./control-channel.js";
 
 const execFileAsync = promisify(execFile);
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
@@ -844,6 +845,11 @@ const server = http.createServer(async (req, res) => {
   }
   return send(res, 404, { error: "Not found" });
 });
+
+const controlChannelHub = createControlChannelHub({
+  verifyToken: (token) => sqlitePairingStore ? sqlitePairingStore.verify(token) : verifyDeviceToken(token)
+});
+controlChannelHub.attach(server, env.FORGE_CONTROL_PATH || "/ws/control");
 
 server.listen(port, host, () => {
   console.log(`REDRO FORGE Managed Agent listening on ${host}:${port}`);

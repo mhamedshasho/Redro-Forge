@@ -19,6 +19,7 @@
     "@napi-rs/canvas": "^0.1.80",
     "docx": "^9.5.1",
     "pdfjs-dist": "^4.10.38",
-    "tesseract.js": "^6.0.1"
+    "tesseract.js": "^6.0.1",
+    "ws": "^8.18.3"
   }
 }
