@@ -1187,6 +1187,17 @@ async function desktopExecuteJob(config, job) {
       body: JSON.stringify({ application, confirm: true })
     });
   }
+  if (job.action === "desktop_mouse_action") {
+    const action = String(args.action || "");
+    const labels = { move: "تحريك الماوس", click: "النقر", doubleClick: "النقر المزدوج", type: "الكتابة", hotkey: "اختصار لوحة المفاتيح" };
+    if (!labels[action] || !window.confirm("سيتم تنفيذ " + labels[action] + " على الكمبيوتر. هل توافق؟")) {
+      return { ok: false, error: "رفض المستخدم تحكم الماوس" };
+    }
+    return await desktopLocalRequest(config, "/mouse/action", {
+      method: "POST",
+      body: JSON.stringify({ ...args, confirm: true })
+    });
+  }
   throw new Error("عملية Desktop Agent غير معروفة");
 }
 

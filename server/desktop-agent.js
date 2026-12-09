@@ -11,6 +11,7 @@ const PORT = Math.min(65535, Math.max(1024, Number(process.env.FORGE_DESKTOP_POR
 const TOKEN = process.env.FORGE_DESKTOP_TOKEN || "";
 const WORKSPACE_INPUT = process.env.FORGE_DESKTOP_WORKSPACE || process.cwd();
 const ALLOWED_ORIGIN = process.env.FORGE_WEB_ORIGIN || "";
+const PERMISSIONS_PATH = process.env.FORGE_DESKTOP_PERMISSIONS || path.join(WORKSPACE_INPUT, "desktop-permissions.json");
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_FILE = 1024 * 1024;
 const BLOCKED = new Set([".git", "node_modules", ".ssh", ".gnupg", ".aws", ".azure", "appdata", "windows", "program files", "license-private.pem", ".npmrc", ".pypirc", "id_rsa", "id_ed25519"]);
@@ -22,6 +23,29 @@ if (TOKEN.length < 32) {
 }
 
 const WORKSPACE = await realpath(WORKSPACE_INPUT);
+
+async function loadPermissions() {
+  try {
+    const value = JSON.parse(await readFile(PERMISSIONS_PATH, "utf8"));
+    return {
+      mouseControl: {
+        enabled: value?.mouseControl?.enabled === true,
+        requireConfirmation: value?.mouseControl?.requireConfirmation !== false,
+        allowedActions: new Set(Array.isArray(value?.mouseControl?.allowedActions) ? value.mouseControl.allowedActions : [])
+      },
+      applications: {
+        enabled: value?.applications?.enabled === true,
+        requireConfirmation: value?.applications?.requireConfirmation !== false,
+        allowed: new Set(Array.isArray(value?.applications?.allowed) ? value.applications.allowed : [])
+      }
+    };
+  } catch (error) {
+    console.error(`Could not read permissions file ${PERMISSIONS_PATH}: ${error.message}`);
+    return { mouseControl: { enabled: false, requireConfirmation: true, allowedActions: new Set() }, applications: { enabled: false, requireConfirmation: true, allowed: new Set() } };
+  }
+}
+
+const permissions = await loadPermissions();
 
 function send(res, status, data) {
   res.writeHead(status, {
@@ -179,6 +203,7 @@ async function runApprovedTask(task, confirmed) {
 
 async function findApplication(app) {
   if (process.platform !== "win32") throw Object.assign(new Error("Application launch is available only on Windows 10/11"), { status: 400 });
+  if (!permissions.applications.enabled || !permissions.applications.allowed.has(app)) throw Object.assign(new Error("التطبيق غير مسموح به في desktop-permissions.json"), { status: 403 });
   if (app === "notepad") return "notepad.exe";
   if (app === "calculator") return "calc.exe";
   if (app !== "coreldraw") throw Object.assign(new Error("Application is not allowlisted"), { status: 400 });
@@ -197,11 +222,25 @@ async function findApplication(app) {
 }
 
 async function openApplication(app, confirmed) {
-  if (confirmed !== true) throw Object.assign(new Error("Explicit confirmation is required"), { status: 403 });
+  if (permissions.applications.requireConfirmation && confirmed !== true) throw Object.assign(new Error("Explicit confirmation is required"), { status: 403 });
   const executable = await findApplication(app);
   const escaped = executable.replace(/'/g, "''");
   await execFileAsync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", `Start-Process -FilePath '${escaped}'`], { timeout: 10000, windowsHide: true, shell: false });
   return { ok: true, application: app, executable };
+}
+
+async function runMouseAction(body) {
+  if (process.platform !== "win32") throw Object.assign(new Error("Mouse control is available only on Windows 10/11"), { status: 400 });
+  const action = String(body?.action || "");
+  if (!permissions.mouseControl.enabled || !permissions.mouseControl.allowedActions.has(action)) throw Object.assign(new Error("إجراء الماوس غير مسموح به في desktop-permissions.json"), { status: 403 });
+  if (permissions.mouseControl.requireConfirmation && body?.confirm !== true) throw Object.assign(new Error("Explicit confirmation is required"), { status: 403 });
+  const x = Number(body?.x), y = Number(body?.y);
+  if (["move", "click", "doubleClick"].includes(action) && (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x > 10000 || y > 10000)) throw Object.assign(new Error("Invalid screen coordinates"), { status: 400 });
+  const text = typeof body?.text === "string" ? body.text : "";
+  if (["type", "hotkey"].includes(action) && (!text || text.length > 500)) throw Object.assign(new Error("Text or hotkey is missing or too long"), { status: 400 });
+  const script = String.raw`$action=$args[0];$x=[int]$args[1];$y=[int]$args[2];$text=$args[3];Add-Type -AssemblyName System.Windows.Forms;Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ForgeMouse { [DllImport("user32.dll")] public static extern bool SetCursorPos(int X,int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint dx,uint dy,uint d,UIntPtr e); }'; if($action -eq 'move'){[ForgeMouse]::SetCursorPos($x,$y)|Out-Null}elseif($action -eq 'click'){[ForgeMouse]::SetCursorPos($x,$y)|Out-Null;[ForgeMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero);[ForgeMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)}elseif($action -eq 'doubleClick'){[ForgeMouse]::SetCursorPos($x,$y)|Out-Null;1..2|%{[ForgeMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero);[ForgeMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero);Start-Sleep -Milliseconds 80}}elseif($action -eq 'type'){(New-Object -ComObject WScript.Shell).SendKeys($text)}elseif($action -eq 'hotkey'){(New-Object -ComObject WScript.Shell).SendKeys($text)}else{throw 'unsupported action'}`;
+  await execFileAsync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script, action, String(x || 0), String(y || 0), text], { timeout: 10000, windowsHide: true, shell: false });
+  return { ok: true, action, x: ["move", "click", "doubleClick"].includes(action) ? x : undefined, y: ["move", "click", "doubleClick"].includes(action) ? y : undefined };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -242,6 +281,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/applications/open") {
       const body = await bodyJson(req);
       return send(res, 200, await openApplication(body.application, body.confirm === true));
+    }
+    if (req.method === "POST" && url.pathname === "/mouse/action") {
+      return send(res, 200, await runMouseAction(await bodyJson(req)));
     }
     return send(res, 404, { ok: false, error: "Not found" });
   } catch (error) {

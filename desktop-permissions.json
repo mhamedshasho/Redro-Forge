@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "mouseControl": {
+    "enabled": true,
+    "requireConfirmation": true,
+    "allowedActions": ["move", "click", "doubleClick", "type", "hotkey"]
+  },
+  "applications": {
+    "enabled": true,
+    "requireConfirmation": true,
+    "allowed": ["coreldraw", "notepad", "calculator"]
+  },
+  "notes": "عدّل enabled أو allowedActions أو التطبيقات ثم أعد تشغيل Redro Forge. لا تضف أوامر shell عامة هنا."
+}

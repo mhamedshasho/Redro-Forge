@@ -31,6 +31,7 @@ Source: "..\..\server\*"; DestDir: "{app}\server"; Flags: ignoreversion recurses
 Source: "..\..\Start-RedroForge.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\Start-RedroForge.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\Start-RedroForge-DeepSeek.cmd"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\desktop-permissions.json"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Redro Forge Companion"; Filename: "{app}\{#AppExeName}"
