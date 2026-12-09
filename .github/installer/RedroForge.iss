@@ -1,4 +1,4 @@
-#define AppName "Redro Forge Companion"
+#define AppName "Redro Forge AI"
 #define AppVersion "0.1.0"
 #define AppPublisher "Redro"
 #define AppExeName "RedroForge.Companion.exe"
@@ -27,10 +27,15 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "..\..\artifacts\RedroForge-Companion-win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\server\*"; DestDir: "{app}\server"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\Start-RedroForge.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\Start-RedroForge.cmd"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\Start-RedroForge-DeepSeek.cmd"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Redro Forge Companion"; Filename: "{app}\{#AppExeName}"
+Name: "{group}\Redro Forge AI (Local)"; Filename: "{app}\Start-RedroForge.cmd"
 Name: "{autodesktop}\Redro Forge Companion"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "Launch Redro Forge Companion"; Flags: postinstall nowait skipifsilent
+Filename: "{cmd}"; Parameters: "/C ""{app}\Start-RedroForge.cmd"""; WorkingDir: "{app}"; Description: "Start Redro Forge local AI"; Flags: postinstall nowait skipifsilent

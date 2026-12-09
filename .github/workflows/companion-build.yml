@@ -7,12 +7,20 @@ on:
       - "companion/RedroForge.Companion/**"
       - "companion/RedroForge.Companion.Tests/**"
       - ".github/installer/**"
+      - "server/**"
+      - "Start-RedroForge.cmd"
+      - "Start-RedroForge.ps1"
+      - "Start-RedroForge-DeepSeek.cmd"
       - ".github/workflows/companion-build.yml"
   push:
     paths:
       - "companion/RedroForge.Companion/**"
       - "companion/RedroForge.Companion.Tests/**"
       - ".github/installer/**"
+      - "server/**"
+      - "Start-RedroForge.cmd"
+      - "Start-RedroForge.ps1"
+      - "Start-RedroForge-DeepSeek.cmd"
       - ".github/workflows/companion-build.yml"
 
 permissions:
