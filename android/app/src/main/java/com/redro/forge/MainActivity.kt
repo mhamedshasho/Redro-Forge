@@ -45,7 +45,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var details: TextView
     private lateinit var controlStatus: TextView
     private lateinit var serverUrlInput: EditText
+    private lateinit var serverCodeInput: EditText
     private lateinit var phoneTokenInput: EditText
+    private lateinit var claimButton: Button
     private lateinit var requestSessionButton: Button
     private lateinit var machineInfoButton: Button
     private lateinit var shutdownButton: Button
@@ -128,6 +130,17 @@ class MainActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("control_base_url", ""))
         }
+        serverCodeInput = EditText(this).apply {
+            hint = "8-digit server pairing code"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        claimButton = Button(this).apply {
+            text = "Pair phone with Forge server"
+            setOnClickListener { claimServerPairing() }
+        }
         phoneTokenInput = EditText(this).apply {
             hint = "Phone credential from server pairing"
             setTextColor(Color.WHITE)
@@ -168,6 +181,8 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(Color.WHITE)
             })
             addView(serverUrlInput)
+            addView(serverCodeInput)
+            addView(claimButton)
             addView(phoneTokenInput)
             addView(controlStatus)
             addView(requestSessionButton)
@@ -293,6 +308,36 @@ class MainActivity : AppCompatActivity() {
             }
         } finally {
             connection?.disconnect()
+        }
+    }
+
+    private fun claimServerPairing() {
+        val baseUrl = serverUrlInput.text.toString().trim()
+        val code = serverCodeInput.text.toString().trim()
+        if (!baseUrl.startsWith("https://") || !code.matches(Regex("^\\d{8}$"))) {
+            controlStatus.text = "Enter the HTTPS server URL and its 8-digit pairing code."
+            return
+        }
+        claimButton.isEnabled = false
+        controlStatus.text = "Claiming the phone credential securely…"
+        cameraExecutor.execute {
+            try {
+                val token = ServerPairingClient(baseUrl).claim(code, android.os.Build.MODEL ?: "Android phone")
+                getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString("control_base_url", baseUrl)
+                    .putString("phone_token", token)
+                    .apply()
+                runOnUiThread {
+                    phoneTokenInput.setText(token)
+                    claimButton.isEnabled = true
+                    controlStatus.text = "Phone paired with Forge server. Request a Windows-approved session next."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    claimButton.isEnabled = true
+                    controlStatus.text = "Server pairing failed: ${error.message ?: "network error"}"
+                }
+            }
         }
     }
 
