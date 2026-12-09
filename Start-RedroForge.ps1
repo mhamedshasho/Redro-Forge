@@ -1,9 +1,14 @@
+param(
+    [ValidateSet("local", "deepseek")]
+    [string]$Provider = "local"
+)
+
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $serverRoot = Join-Path $repoRoot "server"
 $dataRoot = Join-Path $repoRoot "data"
 $logRoot = Join-Path $repoRoot "logs"
-$model = "qwen2.5:3b"
+$model = if ($Provider -eq "deepseek") { "deepseek-flash" } else { "qwen2.5:3b" }
 $apiOrigin = "http://127.0.0.1:3000"
 $webUrl = "https://mhamedshasho.github.io/Redro-Forge/?api=$([uri]::EscapeDataString($apiOrigin))"
 
@@ -32,7 +37,10 @@ function Refresh-ToolPath {
     }
 }
 
-if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
+if ($Provider -eq "deepseek") {
+    $deepSeekKey = Read-Host "أدخل مفتاح DeepSeek API (لن يتم حفظه في ملف)"
+    if ([string]::IsNullOrWhiteSpace($deepSeekKey)) { throw "يجب إدخال مفتاح DeepSeek API." }
+} elseif (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         Write-Host "جارٍ تثبيت Ollama لأول مرة..." -ForegroundColor Cyan
         winget install --id Ollama.Ollama --exact --accept-source-agreements --accept-package-agreements
@@ -52,28 +60,30 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 Require-Command "node" "ثبّت Node.js من https://nodejs.org/ ثم شغّل الملف مرة أخرى."
 Require-Command "npm" "ثبّت Node.js من https://nodejs.org/ ثم شغّل الملف مرة أخرى."
 
-if (-not (Get-Process -Name "ollama" -ErrorAction SilentlyContinue)) {
+if ($Provider -eq "local" -and -not (Get-Process -Name "ollama" -ErrorAction SilentlyContinue)) {
     Write-Host "تشغيل Ollama..." -ForegroundColor Cyan
     Start-Process -FilePath "ollama" -ArgumentList "serve" -WindowStyle Minimized
 }
 
-$ollamaReady = $false
-for ($attempt = 0; $attempt -lt 30; $attempt++) {
-    try {
-        Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 2 | Out-Null
-        $ollamaReady = $true
-        break
-    } catch {
-        Start-Sleep -Seconds 1
+if ($Provider -eq "local") {
+    $ollamaReady = $false
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        try {
+            Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 2 | Out-Null
+            $ollamaReady = $true
+            break
+        } catch {
+            Start-Sleep -Seconds 1
+        }
     }
-}
-if (-not $ollamaReady) { throw "لم يبدأ Ollama. افتحه يدويًا ثم أعد تشغيل هذا الملف." }
+    if (-not $ollamaReady) { throw "لم يبدأ Ollama. افتحه يدويًا ثم أعد تشغيل هذا الملف." }
 
-$modelInstalled = (& ollama list 2>$null) -match [regex]::Escape($model)
-if (-not $modelInstalled) {
-    Write-Host "جارٍ تنزيل النموذج المحلي $model لأول مرة..." -ForegroundColor Cyan
-    & ollama pull $model
-    if ($LASTEXITCODE -ne 0) { throw "فشل تنزيل النموذج المحلي." }
+    $modelInstalled = (& ollama list 2>$null) -match [regex]::Escape($model)
+    if (-not $modelInstalled) {
+        Write-Host "جارٍ تنزيل النموذج المحلي $model لأول مرة..." -ForegroundColor Cyan
+        & ollama pull $model
+        if ($LASTEXITCODE -ne 0) { throw "فشل تنزيل النموذج المحلي." }
+    }
 }
 
 if (-not (Test-Path (Join-Path $serverRoot "node_modules"))) {
@@ -87,8 +97,13 @@ $env:HOST = "127.0.0.1"
 $env:PORT = "3000"
 $env:FORGE_DATA_DIR = $dataRoot
 $env:FORGE_ALLOWED_ORIGINS = "https://mhamedshasho.github.io"
-$env:FORGE_LLM_BASE_URL = "http://127.0.0.1:11434/v1"
-$env:FORGE_LLM_API_KEY = "ollama"
+if ($Provider -eq "local") {
+    $env:FORGE_LLM_BASE_URL = "http://127.0.0.1:11434/v1"
+    $env:FORGE_LLM_API_KEY = "ollama"
+} else {
+    $env:FORGE_LLM_BASE_URL = "https://api.deepseek.com"
+    $env:FORGE_LLM_API_KEY = $deepSeekKey
+}
 $env:FORGE_DEFAULT_MODEL = $model
 $env:FORGE_MODEL_CODE = $model
 $env:FORGE_MODEL_REASONING = $model
