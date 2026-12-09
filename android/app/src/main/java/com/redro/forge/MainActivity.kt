@@ -7,9 +7,11 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.content.Context
+import android.text.InputType
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -41,10 +43,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var preview: PreviewView
     private lateinit var status: TextView
     private lateinit var details: TextView
+    private lateinit var controlStatus: TextView
+    private lateinit var serverUrlInput: EditText
+    private lateinit var phoneTokenInput: EditText
+    private lateinit var requestSessionButton: Button
+    private lateinit var machineInfoButton: Button
+    private lateinit var shutdownButton: Button
+    private lateinit var restartButton: Button
     private lateinit var cameraExecutor: ExecutorService
     private lateinit var scanner: BarcodeScanner
     private val processing = AtomicBoolean(false)
     private var acceptedPairing: LocalPairingQr? = null
+    private var activeSessionId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -110,6 +120,62 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        serverUrlInput = EditText(this).apply {
+            hint = "https://forge.example.com"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setText(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("control_base_url", ""))
+        }
+        phoneTokenInput = EditText(this).apply {
+            hint = "Phone credential from server pairing"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("phone_token", ""))
+        }
+        controlStatus = TextView(this).apply {
+            text = "Remote control is disabled until a phone credential and local Windows approval exist."
+            textSize = 13f
+            setTextColor(Color.rgb(190, 190, 200))
+        }
+        requestSessionButton = Button(this).apply {
+            text = "Request approved control session"
+            setOnClickListener { requestSession() }
+        }
+        machineInfoButton = Button(this).apply {
+            text = "Read PC information"
+            isEnabled = false
+            setOnClickListener { runCommand("machine.info") }
+        }
+        shutdownButton = Button(this).apply {
+            text = "Request shutdown"
+            isEnabled = false
+            setOnClickListener { runCommand("power.shutdown") }
+        }
+        restartButton = Button(this).apply {
+            text = "Request restart"
+            isEnabled = false
+            setOnClickListener { runCommand("power.restart") }
+        }
+        val controlPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = "Remote control via Forge server"
+                textSize = 16f
+                setTextColor(Color.WHITE)
+            })
+            addView(serverUrlInput)
+            addView(phoneTokenInput)
+            addView(controlStatus)
+            addView(requestSessionButton)
+            addView(machineInfoButton)
+            addView(shutdownButton)
+            addView(restartButton)
+        }
+
         root.addView(brand)
         root.addView(heading)
         root.addView(subtitle)
@@ -117,6 +183,7 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.MATCH_PARENT, dp(330)
         ).apply { topMargin = dp(18) })
         root.addView(status)
+        root.addView(controlPanel)
         root.addView(details, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -229,6 +296,83 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun requestSession() {
+        val baseUrl = serverUrlInput.text.toString().trim()
+        val token = phoneTokenInput.text.toString().trim()
+        if (!baseUrl.startsWith("https://") || token.length < 40) {
+            controlStatus.text = "Enter the HTTPS Forge server URL and the phone credential first."
+            return
+        }
+        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("control_base_url", baseUrl)
+            .putString("phone_token", token)
+            .apply()
+        requestSessionButton.isEnabled = false
+        controlStatus.text = "Waiting for explicit approval on Windows…"
+        cameraExecutor.execute {
+            try {
+                val response = ControlApiClient(baseUrl, token).requestSession(
+                    listOf("ViewScreen", "ControlInput", "PowerActions"),
+                    android.os.Build.MODEL ?: "Android phone"
+                )
+                runOnUiThread {
+                    requestSessionButton.isEnabled = true
+                    if (response.ok && !response.sessionId.isNullOrBlank()) {
+                        activeSessionId = response.sessionId
+                        controlStatus.text = "Session approved: ${response.granted.joinToString()}"
+                        machineInfoButton.isEnabled = response.granted.contains("ViewScreen")
+                        shutdownButton.isEnabled = response.granted.contains("PowerActions")
+                        restartButton.isEnabled = response.granted.contains("PowerActions")
+                    } else {
+                        controlStatus.text = "Session denied: ${response.error ?: "Windows did not approve it."}"
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    requestSessionButton.isEnabled = true
+                    controlStatus.text = "Session request failed: ${error.message ?: "network error"}"
+                }
+            }
+        }
+    }
+
+    private fun runCommand(name: String) {
+        val sessionId = activeSessionId
+        val baseUrl = serverUrlInput.text.toString().trim()
+        val token = phoneTokenInput.text.toString().trim()
+        if (sessionId.isNullOrBlank() || !baseUrl.startsWith("https://") || token.length < 40) {
+            controlStatus.text = "Request and receive a Windows-approved session first."
+            return
+        }
+        setCommandButtonsEnabled(false)
+        controlStatus.text = "Waiting for the Windows Companion result…"
+        cameraExecutor.execute {
+            try {
+                val response = ControlApiClient(baseUrl, token).executeCommand(sessionId, name)
+                runOnUiThread {
+                    setCommandButtonsEnabled(true)
+                    controlStatus.text = if (response.ok) {
+                        "Command completed: ${response.result ?: "ok"}"
+                    } else {
+                        "Command refused: ${response.error ?: "not approved"}"
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    setCommandButtonsEnabled(true)
+                    controlStatus.text = "Command failed: ${error.message ?: "network error"}"
+                }
+            }
+        }
+    }
+
+    private fun setCommandButtonsEnabled(enabled: Boolean) {
+        val hasSession = !activeSessionId.isNullOrBlank()
+        machineInfoButton.isEnabled = enabled && hasSession
+        shutdownButton.isEnabled = enabled && hasSession
+        restartButton.isEnabled = enabled && hasSession
+    }
+
     private fun pinnedSslContext(expectedFingerprint: String): SSLContext {
         val normalized = expectedFingerprint.replace(":", "").lowercase()
         val trustManager = object : X509TrustManager {
@@ -318,5 +462,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val CAMERA_REQUEST = 4102
+        private const val PREFS = "redro_forge_pairing"
     }
 }
