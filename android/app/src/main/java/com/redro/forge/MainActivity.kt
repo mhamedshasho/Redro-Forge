@@ -108,7 +108,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         details = TextView(this).apply {
-            text = "No PC is paired. This build validates the local pairing QR only. It does not yet create a network session or control the PC."
+            text = "Pair the PC with the local QR, then optionally claim a Forge server credential for remote control."
             textSize = 13f
             setTextColor(Color.rgb(190, 190, 200))
         }
