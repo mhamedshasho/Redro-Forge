@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
             hint = "https://forge.example.com"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("control_base_url", ""))
         }
@@ -132,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             hint = "Phone credential from server pairing"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("phone_token", ""))
         }
