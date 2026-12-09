@@ -7,6 +7,10 @@ $model = "qwen2.5:3b"
 $apiOrigin = "http://127.0.0.1:3000"
 $webUrl = "https://mhamedshasho.github.io/Redro-Forge/?api=$([uri]::EscapeDataString($apiOrigin))"
 
+if (-not (Test-Path (Join-Path $serverRoot "server.js"))) {
+    throw "افتح Start-RedroForge.cmd من داخل مجلد Redro-Forge الكامل، وليس بعد نسخ الملف وحده. يجب أن ترى مجلد server بجانب هذا الملف."
+}
+
 New-Item -ItemType Directory -Force -Path $dataRoot, $logRoot | Out-Null
 
 function Require-Command([string]$name, [string]$hint) {
