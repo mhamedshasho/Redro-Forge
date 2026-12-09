@@ -9,12 +9,20 @@ import { modelCandidates, isRetryableModelError } from "./model-router.js";
 import { getCachedResponse, setCachedResponse, sendLangfuseTrace, tokenBudgetForTask } from "./ai-efficiency.js";
 import { startDevicePairing, claimDevicePairing, getPairingStatus, verifyDeviceToken, revokeDeviceToken } from "./device-pairing.js";
 import { createSqlitePairingStore } from "./sqlite-device-pairing-store.js";
+import { createConversationStore } from "./conversation-store.js";
 
 const execFileAsync = promisify(execFile);
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(serverDir, "..");
 const env = process.env;
 let sqlitePairingStore = null;
+let conversationStore = null;
+try {
+  const dataDirectory = path.resolve(env.FORGE_DATA_DIR || path.join(appRoot, "data"));
+  conversationStore = createConversationStore({ databasePath: path.join(dataDirectory, "forge-memory.sqlite") });
+} catch (error) {
+  console.error("Forge conversation storage configuration rejected:", error.message);
+}
 try {
   if (env.FORGE_PAIRING_ENCRYPTION_KEY) {
     const dataDirectory = path.resolve(env.FORGE_DATA_DIR || path.join(appRoot, "data"));
@@ -192,6 +200,19 @@ const toolDefinitions = [
         additionalProperties: false
       }
     }
+  },
+  {
+    type: "function",
+    function: {
+      name: "verify_calculation",
+      description: "احسب تعبيراً رياضياً قابلاً للتحقق عبر مفسر محدود. استخدم هذه الأداة لكل حساب غير بسيط، ولا تخمّن النتيجة ذهنياً. يدعم الأعداد والكسر والعمليات + - * / ** والدوال sqrt وsin وcos وtan وlog وexp وabs.",
+      parameters: {
+        type: "object",
+        properties: { expression: { type: "string", maxLength: 1000, description: "تعبير رياضي بصيغة Python مثل (1/3) + (2/3) أو sqrt(2)" } },
+        required: ["expression"],
+        additionalProperties: false
+      }
+    }
   }
 ];
 
@@ -211,6 +232,7 @@ const systemPrompt = `أنت REDRO FORGE، وكيل برمجي شخصي يعمل
 - قبل desktop_write_file اقرأ الملف في نفس المهمة، ولا تكتب فوق ملف موجود دون بصمة expectedSha256.
 - تشغيل مهام سطح المكتب يمر بموافقة المستخدم الصريحة داخل المتصفح؛ لا تحاول تجاوزها.
 - إذا كان الطلب غامضاً بطريقة تمنع تنفيذه بأمان، اسأل سؤالاً محدداً. وإلا نفّذ الجزء الواضح أولاً.
+- استخدم verify_calculation لكل حساب رياضي غير بسيط، وانقل النتيجة التي تعود بها الأداة دون اختراع نتيجة بديلة.
 - عند عدم القدرة على التنفيذ، قل ما الذي استطعت التحقق منه وما الذي تعذر، واقترح الخطوة التالية بصدق.
 - لا تكتفِ بإعطاء نصائح إذا طلب المستخدم تنفيذ تعديل ويمكن تنفيذه بالأدوات.
 لا تعرض تفاصيل داخلية عن مفاتيح الخدمة. بعد اكتمال الأدوات، لخّص ما قرأته وما غيّرته وما فحصته وأي حدود متبقية.`;
@@ -490,6 +512,50 @@ async function requestDesktopTool(sessionId, name, args) {
   try { return await resultPromise; } finally { clearTimeout(timer); desktopJobs.delete(jobId); }
 }
 
+async function verifyCalculation(args) {
+  const expression = typeof args?.expression === "string" ? args.expression.trim() : "";
+  if (!expression || expression.length > 1000) throw new Error("التعبير الرياضي فارغ أو طويل جداً");
+  const script = String.raw`
+import ast, json, math, sys
+from fractions import Fraction
+
+expr = json.loads(sys.argv[1]).get("expression", "")
+if not expr or len(expr) > 1000:
+    raise ValueError("invalid expression")
+functions = {"sqrt": math.sqrt, "sin": math.sin, "cos": math.cos, "tan": math.tan, "log": math.log, "exp": math.exp, "abs": abs}
+def evaluate(node):
+    if isinstance(node, ast.Expression): return evaluate(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)): return Fraction(node.value) if isinstance(node.value, int) else float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        value = evaluate(node.operand); return value if isinstance(node.op, ast.UAdd) else -value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
+        left, right = evaluate(node.left), evaluate(node.right)
+        if isinstance(node.op, ast.Add): return left + right
+        if isinstance(node.op, ast.Sub): return left - right
+        if isinstance(node.op, ast.Mult): return left * right
+        if isinstance(node.op, ast.Div): return left / right
+        if isinstance(node.op, ast.Pow):
+            if isinstance(right, Fraction) and right.denominator != 1: return float(left) ** float(right)
+            return left ** int(right)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in functions and not node.keywords:
+        return functions[node.func.id](*[float(evaluate(arg)) for arg in node.args])
+    raise ValueError("unsupported expression")
+tree = ast.parse(expr, mode="eval")
+value = evaluate(tree)
+if isinstance(value, Fraction):
+    exact = str(value.numerator) if value.denominator == 1 else f"{value.numerator}/{value.denominator}"
+    approximate = float(value)
+else:
+    exact = None; approximate = float(value)
+if not math.isfinite(approximate): raise ValueError("non-finite result")
+print(json.dumps({"ok": True, "expression": expr, "exact": exact, "approximate": approximate}, ensure_ascii=False))
+`;
+  const { stdout } = await execFileAsync("python3", ["-c", script, JSON.stringify({ expression })], { timeout: 10000, maxBuffer: 20000 });
+  const result = JSON.parse(stdout);
+  if (!result?.ok) throw new Error("تعذر التحقق من التعبير الرياضي");
+  return result;
+}
+
 async function executeTool(name, args, state, desktopSessionId) {
   if (name === "inspect_workspace") return inspectWorkspace(args);
   if (name === "read_file") return readFileTool(args, state);
@@ -500,6 +566,7 @@ async function executeTool(name, args, state, desktopSessionId) {
   if (name === "replace_text") return replaceTextTool(args, state);
   if (name === "check_file") return checkFile(args);
   if (name === "check_workspace") return checkWorkspace(args);
+  if (name === "verify_calculation") return verifyCalculation(args);
   if (name === "desktop_read_file") {
     const result = await requestDesktopTool(desktopSessionId, name, args);
     if (result?.ok && result.path && result.sha256) state.desktopReadFiles.set(result.path, result.sha256);
@@ -567,7 +634,7 @@ async function callLlm(messages, tools = toolDefinitions, models = [], task = "d
 }
 
 function operationLabel(name) {
-  return ({ desktop_system_diagnostics: "فحص معلومات النظام والأجهزة", desktop_list_files: "استعراض ملفات اللابتوب", desktop_read_file: "قراءة ملف من اللابتوب", desktop_write_file: "تعديل ملف على اللابتوب", desktop_run_task: "تشغيل مهمة على اللابتوب", inspect_workspace: "استعراض الملفات", read_file: "قراءة ملف", read_files: "قراءة ملفات متعددة", search_files: "البحث داخل الملفات", find_files: "البحث عن ملفات", write_file: "كتابة ملف", replace_text: "استبدال نص", check_file: "فحص ملف", check_workspace: "فحص مساحة العمل" })[name] || name;
+  return ({ desktop_system_diagnostics: "فحص معلومات النظام والأجهزة", desktop_list_files: "استعراض ملفات اللابتوب", desktop_read_file: "قراءة ملف من اللابتوب", desktop_write_file: "تعديل ملف على اللابتوب", desktop_run_task: "تشغيل مهمة على اللابتوب", inspect_workspace: "استعراض الملفات", read_file: "قراءة ملف", read_files: "قراءة ملفات متعددة", search_files: "البحث داخل الملفات", find_files: "العثور على الملفات", write_file: "كتابة ملف", replace_text: "استبدال نص", check_file: "فحص ملف", check_workspace: "فحص مساحة العمل", verify_calculation: "التحقق من الحساب الرياضي" })[name] || name;
 }
 
 async function runAgent(prompt, history, desktopSessionId) {
@@ -636,7 +703,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://localhost:" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
-  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, devicePairing: { enabled: devicePairingEnabled, storage: pairingStorage, environment: env.NODE_ENV || "development", reason: devicePairingEnabled ? null : "persistent-storage-required" }, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
+  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, devicePairing: { enabled: devicePairingEnabled, storage: pairingStorage, environment: env.NODE_ENV || "development", reason: devicePairingEnabled ? null : "persistent-storage-required" }, memory: { enabled: Boolean(conversationStore), storage: conversationStore?.storage || "unavailable", databasePath: conversationStore?.databasePath || null }, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
   if (url.pathname.startsWith("/api/device/") && !devicePairingEnabled) return send(res, 503, { ok: false, error: "اقتران الأجهزة معطّل على الخادم الإنتاجي حتى إعداد مخزن دائم وآمن للرموز." });
   if (url.pathname === "/api/device/pair/start" && req.method === "POST") {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات اقتران كثيرة. انتظر قليلاً." });
@@ -705,23 +772,56 @@ const server = http.createServer(async (req, res) => {
     desktopJobs.delete(String(body.jobId));
     return send(res, 200, { ok: true });
   }
+  if (url.pathname === "/api/conversations" && req.method === "POST") {
+    if (!conversationStore) return send(res, 503, { ok: false, error: "التخزين المحلي غير متاح" });
+    try {
+      const body = await readJson(req);
+      return send(res, 201, { ok: true, conversation: conversationStore.createConversation(body.title) });
+    } catch (error) {
+      return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر إنشاء المحادثة") });
+    }
+  }
+  if (url.pathname === "/api/conversations" && req.method === "GET") {
+    if (!conversationStore) return send(res, 503, { ok: false, error: "التخزين المحلي غير متاح" });
+    return send(res, 200, { ok: true, conversations: conversationStore.listConversations(url.searchParams.get("limit"), url.searchParams.get("offset")) });
+  }
+  const conversationMatch = url.pathname.match(/^\/api\/conversations\/([^/]+)$/);
+  if (conversationMatch && req.method === "GET") {
+    if (!conversationStore) return send(res, 503, { ok: false, error: "التخزين المحلي غير متاح" });
+    try { return send(res, 200, { ok: true, conversation: conversationStore.getConversation(conversationMatch[1]) }); }
+    catch (error) { return send(res, error.status || 404, { ok: false, error: String(error.message || "تعذر قراءة المحادثة") }); }
+  }
   if (req.method === "GET" && url.pathname === "/api/workspace") {
     try { return send(res, 200, await inspectWorkspace({ path: "." })); } catch (error) { return send(res, 500, { ok: false, error: error.message }); }
   }
   if (url.pathname === "/api/agent") {
     if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
     if (!allowedRate(req)) return send(res, 429, { error: "وصلت إلى حد الطلبات المؤقت. انتظر قليلاً ثم أعد المحاولة." });
+    let activeTaskId = "";
     try {
       const body = await readJson(req);
       const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
       if (!prompt || prompt.length > 30000) return send(res, 400, { error: "اكتب طلباً بين حرف واحد و30000 حرف" });
+      if (!conversationStore) return send(res, 503, { status: "error", error: "التخزين المحلي غير متاح؛ لم يتم تشغيل المهمة" });
+      let conversationId = typeof body.conversationId === "string" && body.conversationId ? body.conversationId : "";
+      if (!conversationId) conversationId = conversationStore.createConversation(prompt.slice(0, 80)).id;
+      const conversation = conversationStore.getConversation(conversationId);
+      const storedHistory = conversation.messages.filter((message) => ["user", "assistant"].includes(message.role)).map((message) => ({ role: message.role, content: message.content }));
+      const task = conversationStore.createTask(conversationId, prompt);
+      activeTaskId = task.id;
+      conversationStore.appendMessage(conversationId, "user", prompt);
       const desktopSessionId = typeof body.desktopSessionId === "string" ? body.desktopSessionId : "";
       const desktopSessionToken = typeof body.desktopSessionToken === "string" ? body.desktopSessionToken : "";
       const desktopSession = desktopSessions.get(desktopSessionId);
       const validDesktopSession = desktopSession && desktopSessionToken && createHash("sha256").update(desktopSessionToken).digest("hex") === desktopSession.tokenHash;
-      const result = await runAgent(prompt, body.history, validDesktopSession ? desktopSessionId : "");
-      return send(res, 200, result);
+      const result = await runAgent(prompt, storedHistory, validDesktopSession ? desktopSessionId : "");
+      conversationStore.appendMessage(conversationId, "assistant", result.answer, { operations: result.operations, rounds: result.rounds });
+      conversationStore.finishTask(task.id, result);
+      return send(res, 200, { ...result, conversationId, taskId: task.id });
     } catch (error) {
+      if (activeTaskId && conversationStore) {
+        try { conversationStore.finishTask(activeTaskId, null, error.message); } catch {}
+      }
       const status = Number(error.status) || (error.code === "MANAGED_LLM_UNAVAILABLE" ? 503 : 502);
       return send(res, status, { status: "error", error: String(error.message || "تعذر تنفيذ المهمة").slice(0, 1000), honest: true });
     }

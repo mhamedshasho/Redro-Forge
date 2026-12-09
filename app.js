@@ -614,6 +614,8 @@ function runOfflinePlanner(prompt) {
 }
 
 const PENDING_TASK_KEY = "redro-forge-pending-task-v2";
+const CONVERSATION_ID_KEY = "redro-forge-conversation-id-v1";
+let conversationId = localStorage.getItem(CONVERSATION_ID_KEY) || "";
 async function submitPrompt(promptOverride = null, resumed = false) {
   const value = typeof promptOverride === "string" ? promptOverride.trim() : $("promptInput").value.trim();
   if (!value || sendingPrompt) return;
@@ -627,7 +629,7 @@ async function submitPrompt(promptOverride = null, resumed = false) {
   $("sendPrompt").disabled = true;
   $("sendPrompt").textContent = "…";
   if (!resumed) $("promptInput").value = "";
-  localStorage.setItem(PENDING_TASK_KEY, JSON.stringify({ prompt: value, history: chatHistory.slice(-8), createdAt: new Date().toISOString() }));
+  localStorage.setItem(PENDING_TASK_KEY, JSON.stringify({ prompt: value, history: chatHistory.slice(-8), conversationId, createdAt: new Date().toISOString() }));
   if (!resumed) addChatMessage("user", value);
   const pending = document.createElement("article");
   pending.className = "chat-message assistant pending";
@@ -637,12 +639,16 @@ async function submitPrompt(promptOverride = null, resumed = false) {
     const response = await fetchWithTimeout(apiUrl("/api/agent"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: value, history: chatHistory.slice(-8), desktopSessionId, desktopSessionToken })
+      body: JSON.stringify({ prompt: value, history: chatHistory.slice(-8), conversationId, desktopSessionId, desktopSessionToken })
     }, 75000);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "تعذّر تنفيذ طلب الوكيل");
     if (data.status !== "ok" || !data.answer) throw new Error("لم يصل جواب صالح من الوكيل");
     localStorage.removeItem(PENDING_TASK_KEY);
+    if (typeof data.conversationId === "string" && data.conversationId) {
+      conversationId = data.conversationId;
+      localStorage.setItem(CONVERSATION_ID_KEY, conversationId);
+    }
     pending.remove();
     chatHistory.push({ role: "user", content: value }, { role: "assistant", content: data.answer });
     chatHistory = chatHistory.slice(-10);
@@ -663,6 +669,7 @@ function resumePendingPrompt() {
     const saved = JSON.parse(localStorage.getItem(PENDING_TASK_KEY) || "null");
     if (saved && typeof saved.prompt === "string" && saved.prompt.trim()) {
       chatHistory = Array.isArray(saved.history) ? saved.history : [];
+      if (typeof saved.conversationId === "string") conversationId = saved.conversationId;
       setTimeout(() => submitPrompt(saved.prompt, true), 700);
     }
   } catch {}

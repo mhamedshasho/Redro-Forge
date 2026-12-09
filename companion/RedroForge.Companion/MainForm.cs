@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using QRCoder;
 using RedroForge.Companion.Security;
 using RedroForge.Companion.Storage;
 using RedroForge.Companion.Setup;
@@ -30,6 +31,7 @@ public sealed class MainForm : Form
     private LocalTlsHost? _tlsHost;
     private readonly Button _tlsStartButton;
     private readonly Label _tlsStatus;
+    private readonly Button _qrButton;
 
     public MainForm()
     {
@@ -388,10 +390,23 @@ public sealed class MainForm : Form
             Text = "HTTPS متوقف · لا يوجد خادم TLS نشط",
             ForeColor = Color.FromArgb(190, 190, 200),
             Location = new Point(30, 570),
-            Size = new Size(550, 48)
+            Size = new Size(255, 48)
         };
 
-        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus, localTitle, _lanAddress, refreshLanButton, _localStartButton, _localStatus, _tlsStartButton, _tlsStatus]);
+        _qrButton = new Button
+        {
+            Text = "عرض QR للهاتف",
+            Location = new Point(298, 570),
+            Size = new Size(125, 36),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(48, 48, 56),
+            ForeColor = Color.White,
+            Cursor = Cursors.Hand
+        };
+        _qrButton.FlatAppearance.BorderColor = Color.FromArgb(75, 75, 85);
+        _qrButton.Click += (_, _) => ShowPairingQr();
+
+        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus, localTitle, _lanAddress, refreshLanButton, _localStartButton, _localStatus, _tlsStartButton, _tlsStatus, _qrButton]);
         Shown += async (_, _) =>
         {
             RefreshLanAddresses();
@@ -473,7 +488,7 @@ public sealed class MainForm : Form
         {
             _tlsHost = await LocalTlsHost.StartAsync(address, _formCancellation.Token);
             _tlsStartButton.Text = "إيقاف HTTPS";
-            _tlsStatus.Text = $"HTTPS يعمل: {_tlsHost.HttpsUri}\nSHA-256: {_tlsHost.FingerprintSha256}\nتشخيص TLS فقط؛ لم يتم تفعيل الاقتران أو التحكم بعد.";
+            _tlsStatus.Text = $"HTTPS يعمل: {_tlsHost.HttpsUri}\nSHA-256: {_tlsHost.FingerprintSha256}\nالاقتران المحلي جاهز؛ اعرض QR ثم امسحه من Android.";
             _tlsStatus.ForeColor = Color.FromArgb(120, 205, 145);
         }
         catch (Exception ex)
@@ -547,6 +562,53 @@ public sealed class MainForm : Form
         {
             if (!IsDisposed) _pairButton.Enabled = true;
         }
+    }
+
+    private void ShowPairingQr()
+    {
+        if (_tlsHost is null)
+        {
+            MessageBox.Show(this, "شغّل HTTPS الآمن أولاً لإنشاء QR جديد.", "HTTPS غير نشط", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(_tlsHost.PairingQrPayload, QRCodeGenerator.ECCLevel.Q);
+        var bytes = new PngByteQRCode(data).GetGraphic(8);
+        using var stream = new MemoryStream(bytes);
+        using var source = Image.FromStream(stream);
+        var image = new Bitmap(source);
+        using var dialog = new Form
+        {
+            Text = "REDRO FORGE · QR الاقتران المحلي",
+            StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(430, 520),
+            BackColor = Color.FromArgb(17, 17, 20),
+            ForeColor = Color.White,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false
+        };
+        var picture = new PictureBox
+        {
+            Image = image,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Location = new Point(35, 25),
+            Size = new Size(360, 360),
+            BackColor = Color.White
+        };
+        var hint = new Label
+        {
+            Text = "افتح Redro Forge على Android وامسح الرمز.\nيبقى الرمز صالحاً خمس دقائق فقط.",
+            TextAlign = ContentAlignment.MiddleCenter,
+            Location = new Point(20, 405),
+            Size = new Size(390, 54),
+            ForeColor = Color.FromArgb(210, 210, 216)
+        };
+        dialog.Controls.Add(picture);
+        dialog.Controls.Add(hint);
+        dialog.ShowDialog(this);
+        image.Dispose();
     }
 
     private async Task RefreshStorageStatusAsync()

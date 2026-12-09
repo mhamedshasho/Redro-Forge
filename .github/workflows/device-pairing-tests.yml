@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "server/device-pairing.js"
+      - "server/conversation-store.js"
+      - "server/conversation-store.test.js"
       - "server/server.js"
       - "server/device-pairing.test.js"
       - "server/sqlite-device-pairing-store.js"
@@ -20,7 +22,9 @@ on:
   pull_request:
     paths:
       - "server/device-pairing.js"
-      - "server/server.js"
+      - "server/conversation-store.js"
+      - "server/conversation-store.test.js"
+      - "server/sqlite-device-pairing-store.js"
       - "server/device-pairing.test.js"
       - "server/sqlite-device-pairing-store.js"
       - "server/sqlite-device-pairing-store.test.js"
@@ -42,6 +46,7 @@ jobs:
       - run: node --check app.js
       - run: node --check pair.js
       - run: node --check server/server.js
+      - run: node --check server/conversation-store.js
       - run: node --check server/sqlite-device-pairing-store.js
-      - run: node --test server/device-pairing.test.js server/sqlite-device-pairing-store.test.js
+      - run: node --test server/device-pairing.test.js server/sqlite-device-pairing-store.test.js server/conversation-store.test.js
       - run: docker build -t redro-forge:test .

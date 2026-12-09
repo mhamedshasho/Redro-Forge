@@ -4,6 +4,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 using RedroForge.Companion.Networking;
 using Xunit;
 
@@ -12,7 +13,7 @@ namespace RedroForge.Companion.Tests.Networking;
 public sealed class LocalTlsHostTests
 {
     [Fact]
-    public async Task PrivateLanHost_ServesHealthOnlyOverPinnedTls()
+    public async Task PrivateLanHost_ServesPairingReadyHealthOverPinnedTls()
     {
         var address = LocalHealthHost.GetPrivateLanAddresses().FirstOrDefault();
         if (address is null) return;
@@ -52,8 +53,13 @@ public sealed class LocalTlsHostTests
         var response = await reader.ReadToEndAsync();
 
         Assert.Contains("200 OK", response);
-        Assert.Contains("secure-diagnostic-only", response);
-        Assert.DoesNotContain("pairing", response, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("pairing-ready", response);
+        Assert.Contains("POST /pair", response);
+
+        using var qr = JsonDocument.Parse(host.PairingQrPayload);
+        Assert.Equal(1, qr.RootElement.GetProperty("v").GetInt32());
+        Assert.Contains("/pair", qr.RootElement.GetProperty("endpoint").GetString());
+        Assert.Equal(host.FingerprintSha256, qr.RootElement.GetProperty("fingerprint").GetString());
     }
 
     [Theory]

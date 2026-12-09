@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.content.Context
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -25,6 +26,13 @@ import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.URI
+import java.net.URL
+import java.security.MessageDigest
+import java.security.cert.X509Certificate
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -143,10 +151,11 @@ class MainActivity : AppCompatActivity() {
                             runOnUiThread {
                                 if (result.isSuccess) {
                                     acceptedPairing = result.getOrNull()
-                                    status.text = "QR format verified"
+                                    status.text = "QR verified · pairing securely…"
                                     status.setTextColor(Color.rgb(120, 205, 145))
                                     val pairing = acceptedPairing!!
-                                    details.text = "PC endpoint: ${pairing.endpoint}\nCertificate fingerprint: ${pairing.fingerprint}\nChallenge: verified\n\nThe QR is structurally valid. Secure TLS pairing will be enabled after the Windows local TLS endpoint is implemented."
+                                    details.text = "PC endpoint: ${pairing.endpoint}\nCertificate fingerprint: ${pairing.fingerprint}\nChallenge: verified\n\nConnecting to the PC over pinned HTTPS…"
+                                    cameraExecutor.execute { pairWithPc(pairing) }
                                 } else {
                                     status.text = "QR code not accepted"
                                     status.setTextColor(Color.rgb(255, 150, 150))
@@ -175,6 +184,63 @@ class MainActivity : AppCompatActivity() {
                 details.text = error.message ?: "Camera unavailable."
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun pairWithPc(pairing: LocalPairingQr) {
+        var connection: HttpsURLConnection? = null
+        try {
+            connection = URL(pairing.endpoint).openConnection() as HttpsURLConnection
+            connection.sslSocketFactory = pinnedSslContext(pairing.fingerprint).socketFactory
+            connection.hostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier()
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 8000
+            connection.readTimeout = 8000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            val payload = JSONObject().apply {
+                put("challenge", pairing.challenge)
+                put("deviceName", android.os.Build.MODEL ?: "Android phone")
+            }.toString().toByteArray(Charsets.UTF_8)
+            connection.outputStream.use { it.write(payload) }
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+            val json = JSONObject(response)
+            if (connection.responseCode !in 200..299 || !json.optBoolean("ok", false)) {
+                throw IllegalStateException(json.optString("error", "Pairing failed"))
+            }
+            getSharedPreferences("redro_forge_pairing", Context.MODE_PRIVATE).edit()
+                .putString("device_token", json.getString("token"))
+                .putString("endpoint", pairing.endpoint)
+                .putString("fingerprint", pairing.fingerprint)
+                .apply()
+            runOnUiThread {
+                status.text = "PC paired securely"
+                status.setTextColor(Color.rgb(120, 205, 145))
+                details.text = "This phone is paired with the PC.\nToken stored locally.\nRemote commands remain disabled until a capability session is approved."
+            }
+        } catch (error: Exception) {
+            runOnUiThread {
+                status.text = "Secure pairing failed"
+                status.setTextColor(Color.rgb(255, 150, 150))
+                details.text = error.message ?: "Could not connect to the PC. Keep both devices on the same private Wi-Fi."
+            }
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun pinnedSslContext(expectedFingerprint: String): SSLContext {
+        val normalized = expectedFingerprint.replace(":", "").lowercase()
+        val trustManager = object : X509TrustManager {
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+                require(chain.isNotEmpty()) { "Server did not provide a certificate" }
+                val actual = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded).joinToString("") { "%02x".format(it) }
+                require(actual == normalized) { "Certificate fingerprint mismatch" }
+            }
+        }
+        return SSLContext.getInstance("TLS").apply { init(null, arrayOf<TrustManager>(trustManager), null) }
     }
 
     private fun validatePairingQr(raw: String): Result<LocalPairingQr> = runCatching {
