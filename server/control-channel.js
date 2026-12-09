@@ -30,6 +30,7 @@ export function createControlChannelHub({ verifyToken, clock = () => Date.now() 
   if (typeof verifyToken !== "function") throw new TypeError("verifyToken must be a function");
   const connections = new Map();
   const seenNonces = new Map();
+  const pending = new Map();
   const listeners = new Set();
   let wss;
   let upgradeHandler;
@@ -68,6 +69,15 @@ export function createControlChannelHub({ verifyToken, clock = () => Date.now() 
           if (seenNonces.has(parsed.value.nonce)) return connection.close(1008, "replayed_nonce");
           seenNonces.set(parsed.value.nonce, parsed.value.ts);
           emit({ type: "message", device, envelope: parsed.value });
+          if (parsed.value.type === "command_result") {
+            const replyTo = parsed.value.payload?.replyTo;
+            const waiter = typeof replyTo === "string" ? pending.get(replyTo) : null;
+            if (waiter) {
+              pending.delete(replyTo);
+              clearTimeout(waiter.timer);
+              waiter.resolve(parsed.value.payload);
+            }
+          }
         });
         connection.once("close", () => {
           if (connections.get(device.deviceId)?.connection === connection) {
@@ -91,6 +101,23 @@ export function createControlChannelHub({ verifyToken, clock = () => Date.now() 
     return true;
   }
 
+  function request(deviceId, envelope, timeoutMs = 30000) {
+    const replyTo = envelope?.nonce;
+    if (typeof replyTo !== "string" || replyTo.length < 16) return Promise.reject(new Error("A request nonce is required"));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(replyTo);
+        reject(Object.assign(new Error("Companion response timed out"), { status: 504 }));
+      }, timeoutMs);
+      pending.set(replyTo, { resolve, reject, timer });
+      if (!send(deviceId, envelope)) {
+        clearTimeout(timer);
+        pending.delete(replyTo);
+        reject(Object.assign(new Error("Companion is offline"), { status: 503 }));
+      }
+    });
+  }
+
   function onMessage(listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -100,6 +127,11 @@ export function createControlChannelHub({ verifyToken, clock = () => Date.now() 
     if (upgradeHandler) upgradeHandler = null;
     for (const { connection } of connections.values()) connection.close(1001, "Server stopping");
     connections.clear();
+    for (const [nonce, waiter] of pending) {
+      clearTimeout(waiter.timer);
+      waiter.reject(Object.assign(new Error("Control channel stopped"), { status: 503 }));
+      pending.delete(nonce);
+    }
     if (wss) wss.close();
     wss = undefined;
   }
@@ -108,6 +140,7 @@ export function createControlChannelHub({ verifyToken, clock = () => Date.now() 
     attach,
     close,
     send,
+    request,
     onMessage,
     connectedDeviceIds: () => [...connections.keys()]
   };

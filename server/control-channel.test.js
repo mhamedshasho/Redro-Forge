@@ -70,3 +70,34 @@ test("rejects non-PC credentials and replayed nonces", async () => {
   hub.close();
   await close(server);
 });
+
+test("routes a request and resolves it from command_result", async () => {
+  const server = http.createServer();
+  const hub = createControlChannelHub({
+    verifyToken: (token) => token === "pc-token" ? { deviceId: "device-1", role: "pc" } : null
+  });
+  hub.attach(server);
+  const port = await listen(server);
+  const socket = await connect(`ws://127.0.0.1:${port}/ws/control`, "pc-token");
+  socket.on("message", (data) => {
+    const request = JSON.parse(data.toString());
+    socket.send(envelope({
+      type: "command_result",
+      sessionId: request.sessionId,
+      nonce: "nonce-response-123456",
+      payload: { ok: true, replyTo: request.nonce, result: "accepted" }
+    }));
+  });
+  const result = await hub.request("device-1", {
+    v: 1,
+    type: "command",
+    sessionId: "session-123456",
+    nonce: "nonce-request-123456",
+    ts: Date.now(),
+    payload: { name: "machine.info" }
+  });
+  assert.deepEqual(result, { ok: true, replyTo: "nonce-request-123456", result: "accepted" });
+  socket.close();
+  hub.close();
+  await close(server);
+});

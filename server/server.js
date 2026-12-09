@@ -746,6 +746,61 @@ const server = http.createServer(async (req, res) => {
     if (!device) return send(res, 401, { ok: false, error: "Device token is invalid or expired" });
     return send(res, 200, { ok: true, device });
   }
+  if (url.pathname === "/api/control/session-request" && req.method === "POST") {
+    const suppliedToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
+    const phone = sqlitePairingStore ? sqlitePairingStore.verify(suppliedToken) : verifyDeviceToken(suppliedToken);
+    if (!phone || phone.role !== "phone") return send(res, 401, { ok: false, error: "Phone credential is invalid" });
+    try {
+      const body = await readJson(req);
+      const allowedCapabilities = new Set(["ViewScreen", "ControlInput", "PowerActions"]);
+      const capabilities = Array.isArray(body.capabilities)
+        ? [...new Set(body.capabilities.filter((value) => typeof value === "string" && allowedCapabilities.has(value)))]
+        : [];
+      if (capabilities.length < 1 || capabilities.length > 3) return send(res, 400, { ok: false, error: "اختر صلاحية جلسة واحدة على الأقل" });
+      const requestedExpiry = Date.parse(String(body.expiresAt || ""));
+      const expiresAt = new Date(Math.min(Date.now() + 15 * 60 * 1000, Number.isFinite(requestedExpiry) ? requestedExpiry : Date.now() + 15 * 60 * 1000));
+      if (expiresAt.getTime() <= Date.now()) return send(res, 400, { ok: false, error: "انتهت صلاحية طلب الجلسة" });
+      const sessionId = randomUUID();
+      const nonce = randomUUID() + randomUUID();
+      const result = await controlChannelHub.request(phone.deviceId, {
+        v: 1,
+        type: "session_request",
+        sessionId,
+        nonce,
+        ts: Date.now(),
+        payload: {
+          capabilities,
+          deviceLabel: String(body.deviceLabel || "هاتف مقترن").slice(0, 80),
+          expiresAt: expiresAt.toISOString()
+        }
+      });
+      return send(res, result?.ok ? 200 : 403, { ok: Boolean(result?.ok), sessionId, ...result });
+    } catch (error) {
+      return send(res, error.status || 502, { ok: false, error: String(error.message || "تعذر طلب الجلسة") });
+    }
+  }
+  if (url.pathname === "/api/control/command" && req.method === "POST") {
+    const suppliedToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
+    const phone = sqlitePairingStore ? sqlitePairingStore.verify(suppliedToken) : verifyDeviceToken(suppliedToken);
+    if (!phone || phone.role !== "phone") return send(res, 401, { ok: false, error: "Phone credential is invalid" });
+    try {
+      const body = await readJson(req);
+      const allowedCommands = new Set(["machine.info", "power.shutdown", "power.restart"]);
+      if (typeof body.sessionId !== "string" || body.sessionId.length < 8 || !allowedCommands.has(body.name))
+        return send(res, 400, { ok: false, error: "طلب أمر غير صالح" });
+      const result = await controlChannelHub.request(phone.deviceId, {
+        v: 1,
+        type: "command",
+        sessionId: body.sessionId,
+        nonce: randomUUID() + randomUUID(),
+        ts: Date.now(),
+        payload: { name: body.name }
+      });
+      return send(res, result?.ok ? 200 : 403, { ok: Boolean(result?.ok), ...result });
+    } catch (error) {
+      return send(res, error.status || 502, { ok: false, error: String(error.message || "تعذر تنفيذ الأمر") });
+    }
+  }
   if (url.pathname === "/api/desktop/session" && req.method === "POST") {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات إنشاء جلسات كثيرة. انتظر قليلاً." });
     if (desktopSessions.size >= 100) return send(res, 503, { ok: false, error: "وصل الخادم إلى الحد المؤقت لجلسات اللابتوب." });
