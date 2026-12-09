@@ -196,14 +196,14 @@ public sealed class OutboundControlChannel : IAsyncDisposable
             }
             else if (envelope?.Type == "command")
             {
-                var result = _commandHandler is null
+                var executionResult = _commandHandler is null
                     ? CommandExecutionResult.Denied("command_execution_not_enabled")
                     : await _commandHandler(envelope, cancellationToken);
                 await SendResultAsync(socket, envelope, new
                 {
-                    ok = result.Ok,
-                    result = result.Result,
-                    reason = result.Reason,
+                    ok = executionResult.Ok,
+                    result = executionResult.Result,
+                    reason = executionResult.Reason,
                     replyTo = envelope.Nonce
                 }, cancellationToken);
             }

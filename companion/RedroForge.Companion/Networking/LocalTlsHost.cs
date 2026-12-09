@@ -6,7 +6,6 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
-using System.Security.Cryptography;
 
 namespace RedroForge.Companion.Networking;
 
@@ -166,8 +165,6 @@ public sealed class LocalTlsHost : IAsyncDisposable
     {
         var requestHead = new StringBuilder(512);
         var one = new byte[1];
-        var headerEnded = false;
-
         while (requestHead.Length < 8192)
         {
             var count = await stream.ReadAsync(one, cancellationToken);
@@ -177,7 +174,6 @@ public sealed class LocalTlsHost : IAsyncDisposable
             if (requestHead.Length >= 4 &&
                 requestHead.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
             {
-                headerEnded = true;
                 break;
             }
         }
@@ -193,15 +189,15 @@ public sealed class LocalTlsHost : IAsyncDisposable
         var bodyText = "";
         if (method == "POST" && headers.TryGetValue("Content-Length", out var lengthText) && int.TryParse(lengthText, out var length) && length is >= 0 and <= 8192)
         {
-            var bodyBytes = new byte[length];
+            var requestBodyBytes = new byte[length];
             var read = 0;
             while (read < length)
             {
-                var count = await stream.ReadAsync(bodyBytes.AsMemory(read, length - read), cancellationToken);
+                var count = await stream.ReadAsync(requestBodyBytes.AsMemory(read, length - read), cancellationToken);
                 if (count == 0) break;
                 read += count;
             }
-            bodyText = Encoding.UTF8.GetString(bodyBytes, 0, read);
+            bodyText = Encoding.UTF8.GetString(requestBodyBytes, 0, read);
         }
 
         var status = "404 Not Found";
