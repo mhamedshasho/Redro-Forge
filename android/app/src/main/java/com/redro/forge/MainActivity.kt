@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
     private val processing = AtomicBoolean(false)
     private var acceptedPairing: LocalPairingQr? = null
     private var activeSessionId: String? = null
+    private lateinit var secureCredentials: SecureCredentialStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +65,7 @@ class MainActivity : AppCompatActivity() {
         window.navigationBarColor = Color.rgb(17, 17, 20)
         cameraExecutor = Executors.newSingleThreadExecutor()
         scanner = BarcodeScanning.getClient()
+        secureCredentials = SecureCredentialStore(this)
         buildInterface()
         if (hasCameraPermission()) startCamera() else requestCameraPermission()
     }
@@ -147,7 +149,7 @@ class MainActivity : AppCompatActivity() {
             setHintTextColor(Color.GRAY)
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("phone_token", ""))
+            setText(secureCredentials.get("phone_token") ?: "")
         }
         controlStatus = TextView(this).apply {
             text = "Remote control is disabled until a phone credential and local Windows approval exist."
@@ -290,8 +292,8 @@ class MainActivity : AppCompatActivity() {
             if (connection.responseCode !in 200..299 || !json.optBoolean("ok", false)) {
                 throw IllegalStateException(json.optString("error", "Pairing failed"))
             }
+            secureCredentials.put("device_token", json.getString("token"))
             getSharedPreferences("redro_forge_pairing", Context.MODE_PRIVATE).edit()
-                .putString("device_token", json.getString("token"))
                 .putString("endpoint", pairing.endpoint)
                 .putString("fingerprint", pairing.fingerprint)
                 .apply()
@@ -325,8 +327,8 @@ class MainActivity : AppCompatActivity() {
                 val token = ServerPairingClient(baseUrl).claim(code, android.os.Build.MODEL ?: "Android phone")
                 getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putString("control_base_url", baseUrl)
-                    .putString("phone_token", token)
                     .apply()
+                secureCredentials.put("phone_token", token)
                 runOnUiThread {
                     phoneTokenInput.setText(token)
                     claimButton.isEnabled = true
@@ -350,8 +352,8 @@ class MainActivity : AppCompatActivity() {
         }
         getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("control_base_url", baseUrl)
-            .putString("phone_token", token)
             .apply()
+        secureCredentials.put("phone_token", token)
         requestSessionButton.isEnabled = false
         controlStatus.text = "Waiting for explicit approval on Windows…"
         cameraExecutor.execute {
