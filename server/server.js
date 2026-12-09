@@ -10,6 +10,7 @@ import { getCachedResponse, setCachedResponse, sendLangfuseTrace, tokenBudgetFor
 import { startDevicePairing, claimDevicePairing, getPairingStatus, verifyDeviceToken, revokeDeviceToken } from "./device-pairing.js";
 import { createSqlitePairingStore } from "./sqlite-device-pairing-store.js";
 import { createConversationStore } from "./conversation-store.js";
+import { createBrainStore } from "./brain-store.js";
 import { createControlChannelHub } from "./control-channel.js";
 
 const execFileAsync = promisify(execFile);
@@ -18,11 +19,18 @@ const appRoot = path.resolve(serverDir, "..");
 const env = process.env;
 let sqlitePairingStore = null;
 let conversationStore = null;
+let brainStore = null;
 try {
   const dataDirectory = path.resolve(env.FORGE_DATA_DIR || path.join(appRoot, "data"));
   conversationStore = createConversationStore({ databasePath: path.join(dataDirectory, "forge-memory.sqlite") });
 } catch (error) {
   console.error("Forge conversation storage configuration rejected:", error.message);
+}
+try {
+  const dataDirectory = path.resolve(env.FORGE_DATA_DIR || path.join(appRoot, "data"));
+  brainStore = createBrainStore({ databasePath: path.join(dataDirectory, "forge-brain.sqlite") });
+} catch (error) {
+  console.error("Forge Brain storage configuration rejected:", error.message);
 }
 try {
   if (env.FORGE_PAIRING_ENCRYPTION_KEY) {
@@ -216,7 +224,11 @@ const toolDefinitions = [
         additionalProperties: false
       }
     }
-  }
+  },
+  { type: "function", function: { name: "brain_remember", description: "احفظ معلومة أو تفضيلاً أو حقيقة قدمها المستخدم في ذاكرة Forge Brain المحلية.", parameters: { type: "object", properties: { kind: { type: "string" }, content: { type: "string" }, source: { type: "string" } }, required: ["kind", "content"], additionalProperties: false } } },
+  { type: "function", function: { name: "brain_search", description: "ابحث في ذاكرة Forge Brain المحلية قبل الإجابة عن معلومة سابقة.", parameters: { type: "object", properties: { query: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 50 } }, required: ["query"], additionalProperties: false } } },
+  { type: "function", function: { name: "brain_propose_lesson", description: "حوّل تصحيح المستخدم أو خطأ الوكيل إلى درس pending يحتاج موافقة قبل اعتماده.", parameters: { type: "object", properties: { title: { type: "string" }, lesson: { type: "string" }, triggerText: { type: "string" } }, required: ["title", "lesson", "triggerText"], additionalProperties: false } } },
+  { type: "function", function: { name: "brain_save_skill", description: "احفظ مهارة محلية قابلة للتحرير. استخدم draft افتراضياً؛ لا تجعلها active إلا إذا كانت تعليمات المستخدم واضحة وآمنة.", parameters: { type: "object", properties: { name: { type: "string" }, instructions: { type: "string" }, status: { type: "string", enum: ["draft", "active", "disabled"] } }, required: ["name", "instructions"], additionalProperties: false } } }
 ];
 
 const systemPrompt = `أنت REDRO FORGE، وكيل برمجي شخصي يعمل باحترام وصدق.
@@ -236,6 +248,8 @@ const systemPrompt = `أنت REDRO FORGE، وكيل برمجي شخصي يعمل
 - تشغيل مهام سطح المكتب يمر بموافقة المستخدم الصريحة داخل المتصفح؛ لا تحاول تجاوزها.
 - إذا كان الطلب غامضاً بطريقة تمنع تنفيذه بأمان، اسأل سؤالاً محدداً. وإلا نفّذ الجزء الواضح أولاً.
 - استخدم verify_calculation لكل حساب رياضي غير بسيط، وانقل النتيجة التي تعود بها الأداة دون اختراع نتيجة بديلة.
+- عندما تتعلم من تصحيح أو خطأ، استخدم brain_propose_lesson واجعل الدرس pending؛ لا تدّعِ أنه معتمد قبل موافقة المستخدم.
+- احفظ المهارات الجديدة كـ draft فقط. لا تمنح مهارة جديدة صلاحية active من تلقاء نفسك.
 - عند عدم القدرة على التنفيذ، قل ما الذي استطعت التحقق منه وما الذي تعذر، واقترح الخطوة التالية بصدق.
 - لا تكتفِ بإعطاء نصائح إذا طلب المستخدم تنفيذ تعديل ويمكن تنفيذه بالأدوات.
 لا تعرض تفاصيل داخلية عن مفاتيح الخدمة. بعد اكتمال الأدوات، لخّص ما قرأته وما غيّرته وما فحصته وأي حدود متبقية.`;
@@ -570,6 +584,22 @@ async function executeTool(name, args, state, desktopSessionId) {
   if (name === "check_file") return checkFile(args);
   if (name === "check_workspace") return checkWorkspace(args);
   if (name === "verify_calculation") return verifyCalculation(args);
+  if (name === "brain_remember") {
+    if (!brainStore) throw new Error("ذاكرة Forge Brain غير متاحة");
+    return brainStore.remember(args.kind, args.content, args.source || "user");
+  }
+  if (name === "brain_search") {
+    if (!brainStore) throw new Error("ذاكرة Forge Brain غير متاحة");
+    return { ok: true, memories: brainStore.search(args.query, args.limit) };
+  }
+  if (name === "brain_propose_lesson") {
+    if (!brainStore) throw new Error("ذاكرة Forge Brain غير متاحة");
+    return brainStore.addLesson(args.title, args.lesson, args.triggerText);
+  }
+  if (name === "brain_save_skill") {
+    if (!brainStore) throw new Error("ذاكرة Forge Brain غير متاحة");
+    return brainStore.saveSkill(args.name, args.instructions, "draft");
+  }
   if (name === "desktop_read_file") {
     const result = await requestDesktopTool(desktopSessionId, name, args);
     if (result?.ok && result.path && result.sha256) state.desktopReadFiles.set(result.path, result.sha256);
@@ -643,7 +673,8 @@ function operationLabel(name) {
 async function runAgent(prompt, history, desktopSessionId) {
   const state = { readFiles: new Map(), desktopReadFiles: new Map(), writtenFiles: new Set(), operations: [] };
   const activeTools = desktopSessions.has(desktopSessionId) ? [...toolDefinitions, ...desktopToolDefinitions] : toolDefinitions;
-  const messages = [{ role: "system", content: systemPrompt + (activeTools.length > toolDefinitions.length ? "\nخدمة لابتوب المستخدم متصلة. يمكنك استخدام أدوات desktop_* عند طلب العمل على جهازه، مع احترام موافقته." : "\nلا توجد خدمة لابتوب متصلة؛ لا تدّعِ القدرة على الوصول إلى جهاز المستخدم." ) }, ...safeHistory(history), { role: "user", content: prompt }];
+  const brainContext = brainStore ? brainStore.contextFor(prompt) : "";
+  const messages = [{ role: "system", content: systemPrompt + (brainContext ? "\n" + brainContext : "") + (activeTools.length > toolDefinitions.length ? "\nخدمة لابتوب المستخدم متصلة. يمكنك استخدام أدوات desktop_* عند طلب العمل على جهازه، مع احترام موافقته." : "\nلا توجد خدمة لابتوب متصلة؛ لا تدّعِ القدرة على الوصول إلى جهاز المستخدم." ) }, ...safeHistory(history), { role: "user", content: prompt }];
   const routing = modelCandidates(prompt);
   let toolCalls = 0;
   for (let round = 0; round < maxToolRounds; round++) {
@@ -706,7 +737,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://localhost:" + port);
   if (!url.pathname.startsWith("/api/")) return serveApp(res, url.pathname);
-  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, devicePairing: { enabled: devicePairingEnabled, storage: pairingStorage, environment: env.NODE_ENV || "development", reason: devicePairingEnabled ? null : "persistent-storage-required" }, memory: { enabled: Boolean(conversationStore), storage: conversationStore?.storage || "unavailable", databasePath: conversationStore?.databasePath || null }, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
+  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "REDRO FORGE Managed Agent", agentReady: Boolean(platformApiUrl && platformApiKey), transport: "managed-server", tools: [...toolDefinitions, ...desktopToolDefinitions].map((tool) => tool.function.name), desktopRelay: true, devicePairing: { enabled: devicePairingEnabled, storage: pairingStorage, environment: env.NODE_ENV || "development", reason: devicePairingEnabled ? null : "persistent-storage-required" }, memory: { enabled: Boolean(conversationStore), storage: conversationStore?.storage || "unavailable", databasePath: conversationStore?.databasePath || null }, brain: { enabled: Boolean(brainStore), storage: brainStore?.storage || "unavailable", databasePath: brainStore?.databasePath || null }, pdf: true, responseCache: true, langfuse: Boolean(env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY), llmGateway: platformApiUrl.includes("litellm") ? "litellm-compatible" : "openai-compatible" });
+  if (req.method === "GET" && url.pathname === "/api/brain/lessons") return send(res, 200, { ok: true, lessons: brainStore ? brainStore.pendingLessons(url.searchParams.get("limit")) : [] });
+  if (req.method === "POST" && url.pathname === "/api/brain/lessons/review") {
+    try { const body = await readJson(req); return send(res, 200, brainStore.reviewLesson(body.id, body.status)); }
+    catch (error) { return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر مراجعة الدرس") }); }
+  }
+  if (req.method === "GET" && url.pathname === "/api/brain/skills") return send(res, 200, { ok: true, skills: brainStore ? brainStore.activeSkills() : [] });
   if (url.pathname.startsWith("/api/device/") && !devicePairingEnabled) return send(res, 503, { ok: false, error: "اقتران الأجهزة معطّل على الخادم الإنتاجي حتى إعداد مخزن دائم وآمن للرموز." });
   if (url.pathname === "/api/device/pair/start" && req.method === "POST") {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات اقتران كثيرة. انتظر قليلاً." });
