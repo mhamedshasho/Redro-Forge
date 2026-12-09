@@ -15,17 +15,38 @@ function Require-Command([string]$name, [string]$hint) {
     }
 }
 
+function Refresh-ToolPath {
+    $knownPaths = @(
+        (Join-Path $env:ProgramFiles "nodejs"),
+        (Join-Path $env:LOCALAPPDATA "Programs\nodejs"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Ollama")
+    )
+    foreach ($path in $knownPaths) {
+        if ((Test-Path $path) -and -not (($env:Path -split ";") -contains $path)) {
+            $env:Path = "$path;$env:Path"
+        }
+    }
+}
+
 if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         Write-Host "جارٍ تثبيت Ollama لأول مرة..." -ForegroundColor Cyan
         winget install --id Ollama.Ollama --exact --accept-source-agreements --accept-package-agreements
+        Refresh-ToolPath
     } else {
         throw "ثبّت Ollama من https://ollama.com/download/windows ثم شغّل الملف مرة أخرى."
     }
 }
 
-Require-Command "node" "ثبّت Node.js 22 أو أحدث من https://nodejs.org/"
-Require-Command "npm" "ثبّت Node.js 22 أو أحدث من https://nodejs.org/"
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        Write-Host "جارٍ تثبيت Node.js لأول مرة..." -ForegroundColor Cyan
+        winget install --id OpenJS.NodeJS.LTS --exact --accept-source-agreements --accept-package-agreements
+        Refresh-ToolPath
+    }
+}
+Require-Command "node" "ثبّت Node.js من https://nodejs.org/ ثم شغّل الملف مرة أخرى."
+Require-Command "npm" "ثبّت Node.js من https://nodejs.org/ ثم شغّل الملف مرة أخرى."
 
 if (-not (Get-Process -Name "ollama" -ErrorAction SilentlyContinue)) {
     Write-Host "تشغيل Ollama..." -ForegroundColor Cyan
