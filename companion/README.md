@@ -55,7 +55,7 @@ The Companion now includes `Networking/OutboundControlChannel.cs`, a .NET WebSoc
 
 ### Integration status and important limitation
 
-This is a transport foundation, not a finished remote connection. It is not yet wired into `MainForm`, Windows startup/service registration, secure credential storage, phone pairing, a managed WSS endpoint, or a server-side message protocol. The application currently has no usable remote phone connection. The production endpoint and pairing/token lifecycle must be implemented and tested together before enabling it. A WSS client alone cannot defeat ISP or national-network blocking; if the approved endpoint is unreachable, the Companion must remain in local-only mode and report the failure clearly.
+The channel is now wired into `MainForm`: when `FORGE_CONTROL_URL` is a valid `wss://` URL, the Companion loads the DPAPI-protected device credential, starts the outbound channel, displays connection state, requests local approval for `session_request`, and routes allowlisted commands through the guarded executor. Without a valid URL or credential it remains in local-only mode. A WSS client alone cannot defeat ISP or national-network blocking; if the approved endpoint is unreachable, the Companion remains local-only and reports the failure clearly.
 
 
 ## Per-user credential protection and Windows build pipeline
@@ -66,7 +66,7 @@ This is a transport foundation, not a finished remote connection. It is not yet 
 - `.github/workflows/companion-build.yml` builds and publishes a self-contained Windows x64 artifact on relevant pushes or manual workflow dispatch.
 
 ### Current boundaries
-The WSS transport and DPAPI credential storage are separate foundations and are not yet wired together. There is still no production pairing API, account authentication, token refresh/revocation endpoint, Windows service installer, code-signing certificate, or end-to-end remote session. The workflow has been added but its first run and artifact have not yet been verified. Do not distribute an unsigned build as a trusted installer.
+There is still no production WSS endpoint, account authentication, token refresh/revocation endpoint, Windows service installer, code-signing certificate, screen streaming, or input-control implementation. The workflow builds and tests the Companion, but the endpoint and phone protocol still need an end-to-end deployment test. Do not distribute an unsigned build as a trusted installer.
 
 
 ## Windows installer

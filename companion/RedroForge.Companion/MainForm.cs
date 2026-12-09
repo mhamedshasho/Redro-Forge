@@ -33,6 +33,8 @@ public sealed class MainForm : Form
     private readonly Button _tlsStartButton;
     private readonly Label _tlsStatus;
     private readonly Button _qrButton;
+    private readonly Label _controlStatus;
+    private OutboundControlChannel? _controlChannel;
 
     public MainForm()
     {
@@ -104,6 +106,14 @@ public sealed class MainForm : Form
             ForeColor = Color.FromArgb(190, 190, 200),
             Location = new Point(30, 620),
             Size = new Size(530, 24)
+        };
+
+        _controlStatus = new Label
+        {
+            Text = "قناة التحكم: لم تتم التهيئة بعد",
+            ForeColor = Color.FromArgb(190, 190, 200),
+            Location = new Point(30, 650),
+            Size = new Size(530, 38)
         };
 
         var openStorageButton = new Button
@@ -264,6 +274,11 @@ public sealed class MainForm : Form
                 await _tlsHost.DisposeAsync();
                 _tlsHost = null;
             }
+            if (_controlChannel is not null)
+            {
+                await _controlChannel.DisposeAsync();
+                _controlChannel = null;
+            }
         };
 
         var footer = new Label
@@ -408,11 +423,12 @@ public sealed class MainForm : Form
         _qrButton.FlatAppearance.BorderColor = Color.FromArgb(75, 75, 85);
         _qrButton.Click += (_, _) => ShowPairingQr();
 
-        Controls.AddRange([header, subtitle, panel, _storageStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus, localTitle, _lanAddress, refreshLanButton, _localStartButton, _localStatus, _tlsStartButton, _tlsStatus, _qrButton]);
+        Controls.AddRange([header, subtitle, panel, _storageStatus, _controlStatus, exportBackupButton, restoreBackupButton, readinessButton, _readinessStatus, openStorageButton, _stopButton, footer, serverLabel, _serverUrl, _pairButton, _pairingCode, _pairingStatus, localTitle, _lanAddress, refreshLanButton, _localStartButton, _localStatus, _tlsStartButton, _tlsStatus, _qrButton]);
         Shown += async (_, _) =>
         {
             RefreshLanAddresses();
             await RefreshStorageStatusAsync();
+            await InitializeControlChannelAsync();
         };
     }
 
@@ -630,6 +646,50 @@ public sealed class MainForm : Form
             _storageStatus.ForeColor = Color.FromArgb(255, 135, 120);
             _details.Text = "تعذّر فحص مساحة العمل المحلية: " + ex.Message;
         }
+    }
+
+    private async Task InitializeControlChannelAsync()
+    {
+        var configuredUrl = Environment.GetEnvironmentVariable("FORGE_CONTROL_URL");
+        if (!Uri.TryCreate(configuredUrl, UriKind.Absolute, out var endpoint) ||
+            endpoint.Scheme != Uri.UriSchemeWss ||
+            !string.IsNullOrEmpty(endpoint.UserInfo))
+        {
+            _controlStatus.Text = "قناة التحكم: غير مهيأة · اضبط FORGE_CONTROL_URL بصيغة wss://";
+            return;
+        }
+
+        _controlChannel = new OutboundControlChannel(
+            endpoint,
+            async cancellationToken =>
+                (await _credentialStore.LoadAsync(cancellationToken))?.AccessToken,
+            RequestSessionApprovalAsync,
+            ExecuteCommandAsync);
+        _controlChannel.StatusChanged += ControlChannelOnStatusChanged;
+
+        try
+        {
+            await _controlChannel.StartAsync(_formCancellation.Token);
+        }
+        catch (Exception ex)
+        {
+            _controlStatus.Text = "قناة التحكم: تعذّر التشغيل · " + ex.Message;
+        }
+    }
+
+    private void ControlChannelOnStatusChanged(object? sender, ControlChannelStatusEventArgs e)
+    {
+        void Update()
+        {
+            _controlStatus.Text = $"قناة التحكم: {e.State} · {e.Message}";
+            _controlStatus.ForeColor = e.State == ControlChannelState.Connected
+                ? Color.FromArgb(120, 205, 145)
+                : Color.FromArgb(190, 190, 200);
+        }
+
+        if (IsDisposed) return;
+        if (InvokeRequired) BeginInvoke((Action)Update);
+        else Update();
     }
 
     public Task<SessionGrant?> RequestSessionApprovalAsync(
