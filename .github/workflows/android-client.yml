@@ -35,7 +35,7 @@ jobs:
         run: gradle --no-daemon assembleDebug
 
       - name: Upload Android APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: Redro-Forge-Android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
