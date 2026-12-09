@@ -748,6 +748,11 @@ const server = http.createServer(async (req, res) => {
     catch (error) { return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر مراجعة الدرس") }); }
   }
   if (req.method === "GET" && url.pathname === "/api/brain/skills") return send(res, 200, { ok: true, skills: brainStore ? brainStore.activeSkills() : [] });
+  if (req.method === "GET" && url.pathname === "/api/brain/skills/all") return send(res, 200, { ok: true, skills: brainStore ? brainStore.skills(url.searchParams.get("status") || "draft") : [] });
+  if (req.method === "POST" && url.pathname === "/api/brain/skills") {
+    try { const body = await readJson(req); return send(res, 201, brainStore.saveSkill(body.name, body.instructions, "draft")); }
+    catch (error) { return send(res, error.status || 400, { ok: false, error: String(error.message || "تعذر حفظ ملف المهارة") }); }
+  }
   if (url.pathname.startsWith("/api/device/") && !devicePairingEnabled) return send(res, 503, { ok: false, error: "اقتران الأجهزة معطّل على الخادم الإنتاجي حتى إعداد مخزن دائم وآمن للرموز." });
   if (url.pathname === "/api/device/pair/start" && req.method === "POST") {
     if (!allowedRate(req)) return send(res, 429, { ok: false, error: "طلبات اقتران كثيرة. انتظر قليلاً." });

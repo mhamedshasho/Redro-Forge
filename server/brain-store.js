@@ -52,7 +52,7 @@ export function createBrainStore({ databasePath, clock = () => Date.now() }) {
     listLessons: db.prepare("SELECT id, title, lesson, trigger_text AS triggerText, status, created_at AS createdAt, reviewed_at AS reviewedAt FROM forge_lessons WHERE status = ? ORDER BY created_at DESC LIMIT ?"),
     reviewLesson: db.prepare("UPDATE forge_lessons SET status = ?, reviewed_at = ? WHERE id = ?"),
     upsertSkill: db.prepare("INSERT INTO forge_skills (name, instructions, version, status, updated_at) VALUES (?, ?, 1, ?, ?) ON CONFLICT(name) DO UPDATE SET instructions=excluded.instructions, version=forge_skills.version+1, status=excluded.status, updated_at=excluded.updated_at"),
-    listSkills: db.prepare("SELECT name, instructions, version, status, updated_at AS updatedAt FROM forge_skills WHERE status = 'active' ORDER BY name"),
+    listSkills: db.prepare("SELECT name, instructions, version, status, updated_at AS updatedAt FROM forge_skills WHERE status = ? ORDER BY name"),
     addFailure: db.prepare("INSERT INTO forge_failures (id, task, error, solution, resolved, created_at) VALUES (?, ?, ?, ?, 0, ?)"),
     resolveFailure: db.prepare("UPDATE forge_failures SET solution = ?, resolved = 1 WHERE id = ?")
   };
@@ -86,7 +86,11 @@ export function createBrainStore({ databasePath, clock = () => Date.now() }) {
       statements.upsertSkill.run(safeName, text(instructions, "instructions"), status, now);
       return { ok: true, name: safeName, status };
     },
-    activeSkills() { return statements.listSkills.all(); },
+    skills(status = "active") {
+      if (!["draft", "active", "disabled"].includes(status)) throw new Error("Invalid skill status");
+      return statements.listSkills.all(status);
+    },
+    activeSkills() { return statements.listSkills.all("active"); },
     recordFailure(task, error, solution = null) {
       const id = randomUUID(); const now = clock();
       statements.addFailure.run(id, text(task, "task").slice(0, 500), text(error, "error").slice(0, 4000), solution ? String(solution).slice(0, 4000) : null, now);

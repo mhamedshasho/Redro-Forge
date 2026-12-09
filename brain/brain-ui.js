@@ -196,6 +196,8 @@ async function importFiles(files) {
     const skill = parseImportedSkill(file, markdown);
     skills = skills.filter((item) => item.id !== skill.id);
     skills.push(skill);
+    const api = forgeApi();
+    if (api) fetch(api + "/api/brain/skills", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: skill.title, instructions: skill.content }) }).catch(() => {});
   }
   if (skills.filter((skill) => skill.imported).length > 20) {
     skills = [...skills.filter((skill) => !skill.imported), ...skills.filter((skill) => skill.imported).slice(-20)];
