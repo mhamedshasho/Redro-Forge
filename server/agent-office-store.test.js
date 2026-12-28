@@ -97,7 +97,7 @@ test("agent and parent task references cannot cross project boundaries", (t) => 
 test("blocked tasks require a reason and can be resumed", (t) => {
   const { store, project, ownerId } = fixture(t);
   const task = store.createTask({ ownerId, projectId: project.id, title: "Deploy", brief: "Deploy site" });
-  const agent = store.registerAgent({ ownerId, projectId: project.id, provider: "chatgpt", label: "Builder" });
+  const agent = store.registerAgent({ ownerId, projectId: project.id, provider: "chatgpt", label: "Builder", capabilities: { send_message: true, read_response: true }, connectionState: "agent_ready" });
   store.assignTask({ ownerId, projectId: project.id, taskId: task.id, agentId: agent.id });
   store.transitionTask({ ownerId, projectId: project.id, taskId: task.id, status: "running", agentId: agent.id });
   assert.throws(() => store.transitionTask({ ownerId, projectId: project.id, taskId: task.id, status: "blocked" }), /blocker is required/);
@@ -105,4 +105,17 @@ test("blocked tasks require a reason and can be resumed", (t) => {
   const resumed = store.assignTask({ ownerId, projectId: project.id, taskId: task.id, agentId: agent.id });
   assert.equal(resumed.status, "assigned");
   assert.equal(resumed.blocker, null);
+});
+
+test("browsing-only providers cannot receive autonomous tasks", (t) => {
+  const { store, project, ownerId } = fixture(t);
+  const browserOnly = store.registerAgent({
+    ownerId, projectId: project.id, provider: "claude", label: "Browser only",
+    capabilities: { send_message: false, read_response: false }, connectionState: "browsing_only"
+  });
+  assert.throws(() => store.assignTask({
+    ownerId, projectId: project.id,
+    taskId: store.createTask({ ownerId, projectId: project.id, title: "Prepare", brief: "Prepare a task" }).id,
+    agentId: browserOnly.id
+  }), /not verified for task execution/);
 });
