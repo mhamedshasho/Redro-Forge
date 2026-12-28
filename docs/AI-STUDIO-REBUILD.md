@@ -117,3 +117,9 @@ Still not implemented:
 - Real provider-backed agent-to-agent execution and end-to-end acceptance testing.
 
 The orchestration engine currently uses injected adapters; CI tests use mock adapters only. No external AI provider connection or complete REDRO AI Studio application is claimed as finished.
+
+## UI preview milestone (2026-12-28)
+
+Added `studio/index.html` as a standalone RTL Agent Office interface preview. It demonstrates the intended workspace hierarchy: overview, projects, agent office, connections, activity, project tasks, agent role cards, and a task composer. The task composer only adds local demo entries in the current page; it does not call the server or any AI provider. The UI displays a persistent preview notice and explicitly marks all sample agents as disconnected. Navigation is a visual preview and does not claim that the underlying sections or account workflows are implemented.
+
+This file is a design/interaction preview, not the primary Windows desktop shell and not a production application. It must not be presented as a working account or provider integration. The remaining Phase 1–5 acceptance gates above are unchanged.
