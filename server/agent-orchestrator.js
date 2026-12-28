@@ -1,5 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 function requireAdapter(adapters, agent, role) {
   const adapter = adapters.get(agent.provider);
   if (!adapter || typeof adapter.run !== "function") throw new Error(`No verified ${role} adapter is available for ${agent.provider}`);
