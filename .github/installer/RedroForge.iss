@@ -46,9 +46,8 @@ Source: "..\..\skills\*"; DestDir: "{app}\skills"; Flags: ignoreversion recurses
 Source: "..\..\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Redro Forge Companion"; Filename: "{app}\{#AppExeName}"
-Name: "{group}\Redro Forge AI (Local)"; Filename: "{app}\Start-RedroForge.cmd"
-Name: "{autodesktop}\Redro Forge Companion"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+Name: "{group}\REDRO Forge Companion"; Filename: "{app}\{#AppExeName}"
+Name: "{autodesktop}\REDRO Forge Companion"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{cmd}"; Parameters: "/C ""{app}\Start-RedroForge.cmd"""; WorkingDir: "{app}"; Description: "Start Redro Forge local AI"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; Description: "Launch REDRO Forge Companion"; Flags: postinstall nowait skipifsilent
