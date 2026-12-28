@@ -108,7 +108,15 @@ export function createAgentOfficeStore({ databasePath, clock = () => Date.now() 
   function requireAgent(projectId, agentId) {
     const row = agentRow.get(requiredId(agentId, "agentId"), requiredId(projectId, "projectId"));
     if (!row) throw Object.assign(new Error("Agent not found in this project"), { status: 404 });
-    return row;
+    return { ...row, capabilities: parseJson(row.capabilitiesJson) };
+  }
+
+  function requireDispatchableAgent(projectId, agentId) {
+    const agent = requireAgent(projectId, agentId);
+    if (agent.connectionState !== "agent_ready" || agent.capabilities.send_message !== true || agent.capabilities.read_response !== true) {
+      throw new Error("Agent is not verified for task execution");
+    }
+    return agent;
   }
 
   function event(projectId, type, payload, taskId = null, agentId = null) {
@@ -175,7 +183,7 @@ export function createAgentOfficeStore({ databasePath, clock = () => Date.now() 
         const parent = taskRow.get(requiredId(parentTaskId, "parentTaskId"), project.id);
         if (!parent) throw Object.assign(new Error("Parent task not found in this project"), { status: 404 });
       }
-      if (assignedAgentId) requireAgent(project.id, assignedAgentId);
+      if (assignedAgentId) requireDispatchableAgent(project.id, assignedAgentId);
       const id = randomUUID();
       const now = clock();
       const status = assignedAgentId ? "assigned" : "queued";
@@ -196,7 +204,7 @@ export function createAgentOfficeStore({ databasePath, clock = () => Date.now() 
       const project = requireProject(projectId, ownerId);
       const task = taskRow.get(requiredId(taskId, "taskId"), project.id);
       if (!task) throw Object.assign(new Error("Task not found"), { status: 404 });
-      requireAgent(project.id, agentId);
+      requireDispatchableAgent(project.id, agentId);
       if (!["queued", "blocked", "failed"].includes(task.status)) throw new Error(`Cannot assign a task in ${task.status} state`);
       const now = clock();
       db.prepare("UPDATE office_tasks SET assigned_agent_id = ?, status = 'assigned', blocker = NULL, updated_at = ? WHERE id = ?").run(agentId, now, task.id);
