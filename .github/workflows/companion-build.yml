@@ -79,13 +79,20 @@ jobs:
           }
 
       - name: Install Inno Setup
-        if: github.event_name != 'pull_request'
         run: choco install innosetup --yes --no-progress
 
       - name: Create per-user installer
-        if: github.event_name != 'pull_request'
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ".github/installer/RedroForge.iss"'
         shell: pwsh
+
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = "artifacts/RedroForge-Setup-win-x64.exe"
+          if (-not (Test-Path $installer)) { throw "Inno Setup did not produce the installer." }
+          $file = Get-Item $installer
+          if ($file.Length -lt 1000000) { throw "Installer output is unexpectedly small ($($file.Length) bytes)." }
+          Write-Host "Installer verified: $($file.Length) bytes."
 
       - name: Upload Windows portable build
         if: github.event_name != 'pull_request'
