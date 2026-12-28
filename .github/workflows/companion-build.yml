@@ -59,6 +59,26 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           --output artifacts/RedroForge-Companion-win-x64
 
+      - name: Smoke test published Windows executable
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "artifacts/RedroForge-Companion-win-x64/RedroForge.Companion.exe"
+          if (-not (Test-Path $exe)) { throw "Published executable was not found." }
+          $process = Start-Process -FilePath $exe -PassThru
+          try {
+            Start-Sleep -Seconds 5
+            $process.Refresh()
+            if ($process.HasExited) {
+              throw "Windows Companion exited during startup with code $($process.ExitCode)."
+            }
+            Write-Host "Startup smoke test passed (PID $($process.Id))."
+          }
+          finally {
+            if (-not $process.HasExited) {
+              Stop-Process -Id $process.Id -Force
+            }
+          }
+
       - name: Install Inno Setup
         if: github.event_name != 'pull_request'
         run: choco install innosetup --yes --no-progress
