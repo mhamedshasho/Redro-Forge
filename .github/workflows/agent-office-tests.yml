@@ -5,6 +5,8 @@ on:
     paths:
       - "server/agent-office-store.js"
       - "server/agent-office-store.test.js"
+      - "server/agent-orchestrator.js"
+      - "server/agent-orchestrator.test.js"
       - ".github/workflows/agent-office-tests.yml"
   push:
     branches:
@@ -31,4 +33,4 @@ jobs:
           node-version: "22.13.0"
 
       - name: Run durable agent-office tests
-        run: node --test server/agent-office-store.test.js
+        run: node --test server/agent-office-store.test.js server/agent-orchestrator.test.js
