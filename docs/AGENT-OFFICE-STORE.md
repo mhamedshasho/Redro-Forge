@@ -37,3 +37,17 @@ A browsing-only session cannot be assigned autonomous work. Provider capability 
 This is a persistence and coordination data layer, not a provider connector or a running autonomous orchestrator. It does not authenticate REDRO users, sign into ChatGPT/Claude/Gemini, automate consumer AI websites, dispatch provider prompts, run a worker queue, execute project files, or prove task correctness.
 
 Those components must be integrated behind authenticated server routes and verified adapters. Do not expose this store directly to unauthenticated network clients.
+
+## Orchestration engine
+
+server/agent-orchestrator.js adds a bounded implementer/reviewer cycle on top of the store:
+- Dispatches only to an assigned, agent-ready provider adapter.
+- Requires both send_message and read_response capabilities.
+- Records office-to-agent, agent-to-office, and agent-to-agent messages in the project event log.
+- Sends reviewer feedback back to the implementer for a bounded revision cycle.
+- Requires an independent verifier callback before completion.
+- Marks tasks blocked when review or verification limits are reached.
+- Uses per-agent timeouts and AbortSignal cancellation.
+- Fails closed when an adapter is missing or returns an invalid response.
+
+The provider adapters are injected by the host application. No ChatGPT, Claude, or Gemini consumer-account adapter is implemented yet. Tests use deterministic mock adapters to validate the orchestration state machine; those tests do not imply that external AI accounts can already be connected.
