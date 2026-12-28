@@ -99,6 +99,21 @@ Do not implement cookie scraping, password capture, private endpoint reverse eng
 - Add accessibility, responsive layouts, telemetry controls, crash reporting opt-in, installer signing, and release automation.
 - Acceptance: automated UI tests, clean-install test, upgrade test, uninstall test, and end-to-end agent collaboration test all pass.
 
-## Current status
+## Current implementation status
 
-This document records the target and the initial repository audit only. No provider integration, REDRO account system, new desktop shell, or complete working installer is claimed as implemented by this specification.
+Implemented on the isolated rebuild branch:
+- Initial repository audit and product architecture specification.
+- Provider connection/capability contract for ChatGPT, Claude, and Gemini.
+- Owner-scoped SQLite project, agent, task, and event persistence in server/agent-office-store.js.
+- Bounded implementer/reviewer revision cycle and independent verifier gate in server/agent-orchestrator.js.
+- Automated tests for project isolation, persistence, task state transitions, provider capability gating, collaboration events, review/revision, and verification.
+- Windows installer no longer launches the legacy Node/Ollama bootstrap automatically after installation.
+- Windows build workflow now publishes the self-contained executable on pull requests and performs a startup smoke test.
+
+Still not implemented:
+- REDRO account registration, sign-in, session lifecycle, and hosted identity.
+- Real consumer-account integrations for ChatGPT, Claude, or Gemini.
+- A new primary Windows AI Studio desktop shell and redesigned workspace.
+- Real provider-backed agent-to-agent execution and end-to-end acceptance testing.
+
+The orchestration engine currently uses injected adapters; CI tests use mock adapters only. No external AI provider connection or complete REDRO AI Studio application is claimed as finished.
