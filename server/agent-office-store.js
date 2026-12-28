@@ -207,7 +207,9 @@ export function createAgentOfficeStore({ databasePath, clock = () => Date.now() 
       requireDispatchableAgent(project.id, agentId);
       if (!["queued", "blocked", "failed"].includes(task.status)) throw new Error(`Cannot assign a task in ${task.status} state`);
       const now = clock();
-      db.prepare("UPDATE office_tasks SET assigned_agent_id = ?, status = 'assigned', blocker = NULL, updated_at = ? WHERE id = ?").run(agentId, now, task.id);
+      const updated = db.prepare("UPDATE office_tasks SET assigned_agent_id = ?, status = 'assigned', blocker = NULL, updated_at = ? WHERE id = ? AND status = ?")
+        .run(agentId, now, task.id, task.status);
+      if (Number(updated.changes) !== 1) throw new Error("Task changed concurrently; reload before retrying");
       event(project.id, "task.assigned", { from: task.assignedAgentId, to: agentId }, task.id, agentId);
       return this.getTask(task.id, project.id, ownerId);
     },
@@ -221,8 +223,9 @@ export function createAgentOfficeStore({ databasePath, clock = () => Date.now() 
       const now = clock();
       const resultJson = result === undefined ? task.resultJson : JSON.stringify(result);
       const safeBlocker = status === "blocked" ? requiredText(blocker, "blocker", 2000) : null;
-      db.prepare("UPDATE office_tasks SET status = ?, result_json = ?, blocker = ?, updated_at = ?, completed_at = ? WHERE id = ?")
-        .run(status, resultJson, safeBlocker, now, status === "completed" ? now : null, task.id);
+      const updated = db.prepare("UPDATE office_tasks SET status = ?, result_json = ?, blocker = ?, updated_at = ?, completed_at = ? WHERE id = ? AND status = ?")
+        .run(status, resultJson, safeBlocker, now, status === "completed" ? now : null, task.id, task.status);
+      if (Number(updated.changes) !== 1) throw new Error("Task changed concurrently; reload before retrying");
       event(project.id, "task.status_changed", { from: task.status, to: status, blocker: safeBlocker }, task.id, agentId);
       return this.getTask(task.id, project.id, ownerId);
     },
