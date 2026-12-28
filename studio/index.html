@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101114">
+<title>REDRO AI Studio — Agent Office Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#17191e;--panel2:#1d2026;--line:#2b2e36;--text:#f3f4f6;--muted:#9297a3;--red:#e4474f;--red2:#a92732;--green:#45c49a;--amber:#e8b45b;--blue:#7aa9ff;--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -15%,#402027 0,transparent 35%),var(--bg);color:var(--text);font-family:Cairo,system-ui,sans-serif;min-height:100vh}button,input,textarea{font:inherit}button{cursor:pointer}
+.shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}.sidebar{border-left:1px solid var(--line);background:#131519;padding:22px 16px;display:flex;flex-direction:column;gap:22px}.brand{display:flex;align-items:center;gap:11px;padding:2px 8px 16px}.mark{width:38px;height:38px;border-radius:13px;background:linear-gradient(145deg,#ff5962,#9f1e2b);display:grid;place-items:center;font-weight:800;font-size:22px;box-shadow:0 8px 24px #e4474f35}.brand strong{display:block;font-size:14px;letter-spacing:1px}.brand small{color:var(--muted);font-size:9px;letter-spacing:1.6px}.nav-label{font-size:10px;color:#747985;padding:0 12px;letter-spacing:1.5px}.nav{display:grid;gap:5px}.nav button{border:1px solid transparent;background:transparent;color:#aeb3bd;text-align:right;padding:11px 13px;border-radius:12px;display:flex;gap:12px;align-items:center;font-size:13px}.nav button.active,.nav button:hover{background:#282027;border-color:#4a2a32;color:#fff}.nav button.active .ico{color:#ff6870}.ico{width:20px;text-align:center;font-size:16px}.side-bottom{margin-top:auto}.profile{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:16px 5px 0}.avatar{width:34px;height:34px;border-radius:50%;background:#333741;display:grid;place-items:center;font-weight:700}.profile small{display:block;color:var(--muted);font-size:10px}.main{min-width:0;padding:25px clamp(18px,3vw,44px) 40px;max-width:1600px;width:100%;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:25px}.crumb{font-size:12px;color:var(--muted)}.crumb b{color:#fff}.top-right{display:flex;align-items:center;gap:10px}.demo{font-size:10px;color:#f1c56c;background:#332817;border:1px solid #62491e;padding:7px 11px;border-radius:30px}.circle{border:1px solid var(--line);background:var(--panel);color:#fff;border-radius:50%;width:37px;height:37px}.hero{display:flex;justify-content:space-between;align-items:end;gap:20px;margin:20px 0 24px}.eyebrow{color:#ff747b;font-size:10px;letter-spacing:2px;font-weight:700}.hero h1{font-size:clamp(25px,3vw,37px);line-height:1.35;margin:6px 0}.hero p{color:var(--muted);font-size:13px;margin:0}.primary{background:linear-gradient(135deg,#f0525a,#b52b38);border:0;color:#fff;padding:11px 17px;border-radius:12px;font-weight:700;box-shadow:0 8px 25px #e4474f25}.secondary{border:1px solid var(--line);background:#20232a;color:#e9ebef;padding:10px 14px;border-radius:11px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:17px}.stat,.panel{background:linear-gradient(145deg,#1a1c22,#15171c);border:1px solid var(--line);border-radius:var(--radius)}.stat{padding:16px}.stat span{font-size:11px;color:var(--muted)}.stat strong{display:block;font-size:25px;margin-top:4px}.stat em{font-style:normal;font-size:10px;color:var(--green)}.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,.85fr);gap:16px}.panel{padding:18px;min-width:0}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}.panel h2{font-size:15px;margin:0}.panel-head small{color:var(--muted);font-size:10px}.task{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #292c33}.task:first-of-type{border-top:0}.task-icon{width:36px;height:36px;border-radius:12px;background:#29232a;display:grid;place-items:center;color:#ff777d}.task-info{flex:1;min-width:0}.task-info strong{display:block;font-size:12px}.task-info small{display:block;color:var(--muted);font-size:10px;margin-top:2px}.tag{font-size:9px;padding:5px 8px;border-radius:20px;white-space:nowrap}.tag.run{color:#8fb5ff;background:#202c42}.tag.wait{color:#efc778;background:#3b301d}.tag.done{color:#77d8b2;background:#1c382f}.agents{display:grid;gap:10px}.agent{display:flex;align-items:center;gap:10px;padding:11px;background:#202229;border:1px solid #2b2e36;border-radius:13px}.agent-logo{width:35px;height:35px;border-radius:11px;display:grid;place-items:center;font-weight:800;background:#292d38}.agent:nth-child(2) .agent-logo{background:#30252c;color:#f1a4b2}.agent:nth-child(3) .agent-logo{background:#24352f;color:#8de0ba}.agent div:nth-child(2){flex:1}.agent strong{display:block;font-size:11px}.agent small{display:block;color:var(--muted);font-size:9px}.dot{width:7px;height:7px;border-radius:50%;background:#666}.dot.off{background:#747985}.connection-note{color:var(--muted);font-size:10px;line-height:1.9;margin:14px 2px 0}.timeline{margin-top:16px}.event{display:flex;gap:10px;padding:10px 0;border-top:1px solid #292c33;font-size:10px;color:#c6cad2}.event i{width:7px;height:7px;border-radius:50%;background:var(--red);margin-top:7px;flex:none}.event small{display:block;color:var(--muted);font-size:9px}.composer{margin-top:16px;background:#1b1e24;border:1px solid #373a43;border-radius:16px;padding:12px}.composer textarea{width:100%;resize:vertical;min-height:62px;background:transparent;border:0;outline:0;color:#fff;font-size:12px}.composer-foot{display:flex;justify-content:space-between;align-items:center;gap:12px}.composer-foot small{color:var(--muted);font-size:9px}.empty{color:var(--muted);font-size:11px;padding:15px 0}.toast{position:fixed;bottom:22px;left:22px;background:#252932;border:1px solid #444954;padding:11px 15px;border-radius:12px;font-size:11px;box-shadow:0 12px 40px #0008;display:none}.prototype{border:1px dashed #6b4c2a;background:#2a2118;color:#eacb91;border-radius:13px;padding:10px 13px;font-size:10px;line-height:1.8;margin-bottom:18px}
+@media(max-width:950px){.stats{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}@media(max-width:650px){.shell{grid-template-columns:1fr}.sidebar{display:none}.main{padding:18px 14px 30px}.hero{align-items:start;flex-direction:column}.top{margin-bottom:18px}.panel{padding:14px}.task{align-items:flex-start}.task .tag{margin-top:5px}.stat{padding:12px}.stat strong{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+ <div class="brand"><div class="mark">R</div><div><strong>REDRO AI STUDIO</strong><small>AGENT OFFICE</small></div></div>
+ <div><div class="nav-label">WORKSPACE</div><nav class="nav">
+  <button class="active" data-section="overview"><span class="ico">▦</span>نظرة عامة</button>
+  <button data-section="projects"><span class="ico">◫</span>المشاريع</button>
+  <button data-section="agents"><span class="ico">✳</span>مكتب الوكلاء</button>
+  <button data-section="connections"><span class="ico">⌁</span>الاتصالات</button>
+  <button data-section="activity"><span class="ico">◷</span>سجل النشاط</button>
+ </nav></div>
+ <div class="side-bottom"><div class="nav-label">ACCOUNT</div><div class="profile"><div class="avatar">R</div><div><strong style="font-size:11px">REDRO Workspace</strong><small>واجهة معاينة محلية</small></div></div></div>
+</aside>
+<main class="main">
+ <header class="top"><div class="crumb">REDRO AI STUDIO <span style="padding:0 7px;color:#555">/</span> <b id="crumb">نظرة عامة</b></div><div class="top-right"><span class="demo">PREVIEW · NO ACCOUNT CONNECTED</span><button class="circle" aria-label="الإشعارات">♧</button></div></header>
+ <div class="prototype"><strong>نسخة واجهة تجريبية فقط:</strong> هذه الصفحة تختبر شكل مكتب الوكلاء وتفاعلاته المحلية. لا يوجد تسجيل دخول REDRO أو اتصال فعلي بـ ChatGPT أو Claude أو Gemini، ولا يتم إرسال المهام إلى أي نموذج.</div>
+ <section class="hero"><div><div class="eyebrow">YOUR AI TEAM, ONE SHARED WORKSPACE</div><h1>مكتب الوكلاء الذكي</h1><p>وزّع هدفاً واحداً على فريق من الوكلاء، وتابع التخطيط والتنفيذ والمراجعة والتحقق.</p></div><button class="primary" id="newTask">＋ مهمة جديدة</button></section>
+ <section class="stats">
+  <article class="stat"><span>المشاريع النشطة</span><strong id="projectStat">02</strong><em>مساحة العمل الحالية</em></article>
+  <article class="stat"><span>الوكلاء المسجلون</span><strong>03</strong><em>تعريفات تجريبية فقط</em></article>
+  <article class="stat"><span>المهام قيد التنفيذ</span><strong id="runningStat">01</strong><em>ضمن العرض المحلي</em></article>
+  <article class="stat"><span>المهام المكتملة</span><strong id="doneStat">04</strong><em>بيانات عرض تجريبية</em></article>
+ </section>
+ <div class="layout">
+  <section class="panel">
+   <div class="panel-head"><div><h2>المشروع الحالي</h2><small>REDRO Website · آخر نشاط قبل دقائق</small></div><button class="secondary" id="viewAll">كل المهام</button></div>
+   <div id="tasks">
+    <div class="task"><div class="task-icon">⌘</div><div class="task-info"><strong>تحليل متطلبات صفحة لوحة التحكم</strong><small>المخطط · 3 خطوات · مشروع REDRO</small></div><span class="tag done">مكتملة</span></div>
+    <div class="task"><div class="task-icon">⚙</div><div class="task-info"><strong>تنفيذ نظام إدارة المشاريع</strong><small>المُنفّذ · بانتظار مراجعة مستقلة</small></div><span class="tag run">قيد التنفيذ</span></div>
+    <div class="task"><div class="task-icon">✓</div><div class="task-info"><strong>مراجعة جودة المخرجات</strong><small>المراجع · لم تبدأ بعد</small></div><span class="tag wait">بانتظار</span></div>
+   </div>
+   <div class="composer"><textarea id="goal" placeholder="اكتب الهدف الذي تريد من فريق الوكلاء إنجازه..."></textarea><div class="composer-foot"><small>سيتم حفظ المثال في هذه الصفحة فقط.</small><button class="primary" id="submitGoal">إنشاء مهمة تجريبية ↗</button></div></div>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><div><h2>فريق الوكلاء</h2><small>حالة الاتصال الفعلية غير متاحة في المعاينة</small></div><button class="secondary" data-goto="connections">إدارة الاتصالات</button></div>
+   <div class="agents">
+    <div class="agent"><div class="agent-logo">P</div><div><strong>Planner · المخطّط</strong><small>تقسيم الأهداف وبناء خطة العمل</small></div><span class="dot off"></span></div>
+    <div class="agent"><div class="agent-logo">C</div><div><strong>Claude · المراجع</strong><small>مراجعة النتائج واكتشاف النواقص</small></div><span class="dot off"></span></div>
+    <div class="agent"><div class="agent-logo">G</div><div><strong>Gemini · الباحث</strong><small>جمع المعلومات ومقارنة البدائل</small></div><span class="dot off"></span></div>
+   </div>
+   <p class="connection-note">الوكلاء أعلاه أدوار توضيحية وليست حسابات موصولة. ستظهر حالة الاتصال والقدرات فقط بعد بناء موصل معتمد وتسجيل دخول المستخدم لدى المزود.</p>
+   <div class="timeline"><div class="panel-head"><h2>آخر الأحداث</h2><small>محاكاة واجهة</small></div>
+    <div class="event"><i></i><div>تم إنشاء مساحة مشروع جديدة<small>قبل 8 دقائق</small></div></div>
+    <div class="event"><i></i><div>أُضيفت ملاحظة إلى سياق المشروع<small>قبل 15 دقيقة</small></div></div>
+    <div class="event"><i></i><div>اكتملت مراجعة المتطلبات<small>قبل 22 دقيقة</small></div></div>
+   </div>
+  </section>
+ </div>
+ </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const toastEl=document.getElementById('toast');let toastTimer;
+function toast(message){toastEl.textContent=message;toastEl.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.display='none',2600)}
+const names={overview:'نظرة عامة',projects:'المشاريع',agents:'مكتب الوكلاء',connections:'الاتصالات',activity:'سجل النشاط'};
+document.querySelectorAll('[data-section]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-section]').forEach(x=>x.classList.remove('active'));button.classList.add('active');document.getElementById('crumb').textContent=names[button.dataset.section];toast('قسم '+names[button.dataset.section]+' — واجهة المعاينة قيد البناء')}));
+document.querySelectorAll('[data-goto]').forEach(button=>button.addEventListener('click',()=>{document.querySelector('[data-section="'+button.dataset.goto+'"]').click()}));
+document.getElementById('newTask').addEventListener('click',()=>{document.getElementById('goal').focus();toast('اكتب هدف المهمة في الحقل أدناه')});
+function addTask(){const input=document.getElementById('goal');const goal=input.value.trim();if(!goal){input.focus();toast('اكتب هدفاً أولاً');return}const item=document.createElement('div');item.className='task';const icon=document.createElement('div');icon.className='task-icon';icon.textContent='✳';const info=document.createElement('div');info.className='task-info';const title=document.createElement('strong');title.textContent=goal;const sub=document.createElement('small');sub.textContent='مهمة محلية تجريبية · لم تُرسل إلى أي وكيل';info.append(title,sub);const tag=document.createElement('span');tag.className='tag wait';tag.textContent='تجريبية';item.append(icon,info,tag);document.getElementById('tasks').prepend(item);input.value='';toast('أُضيفت المهمة إلى العرض المحلي فقط')};
+document.getElementById('submitGoal').addEventListener('click',addTask);
+document.getElementById('goal').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')addTask()});
+document.getElementById('viewAll').addEventListener('click',()=>toast('عرض المهام الكامل لم يُربط بعد'));
+</script>
+</body>
+</html>

@@ -48,7 +48,6 @@ jobs:
         run: dotnet build companion/RedroForge.Companion/RedroForge.Companion.csproj --configuration Release
 
       - name: Publish self-contained Windows x64 application
-        if: github.event_name != 'pull_request'
         run: >-
           dotnet publish companion/RedroForge.Companion/RedroForge.Companion.csproj
           --configuration Release
@@ -59,14 +58,41 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           --output artifacts/RedroForge-Companion-win-x64
 
+      - name: Smoke test published Windows executable
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "artifacts/RedroForge-Companion-win-x64/RedroForge.Companion.exe"
+          if (-not (Test-Path $exe)) { throw "Published executable was not found." }
+          $process = Start-Process -FilePath $exe -PassThru
+          try {
+            Start-Sleep -Seconds 5
+            $process.Refresh()
+            if ($process.HasExited) {
+              throw "Windows Companion exited during startup with code $($process.ExitCode)."
+            }
+            Write-Host "Startup smoke test passed (PID $($process.Id))."
+          }
+          finally {
+            if (-not $process.HasExited) {
+              Stop-Process -Id $process.Id -Force
+            }
+          }
+
       - name: Install Inno Setup
-        if: github.event_name != 'pull_request'
         run: choco install innosetup --yes --no-progress
 
       - name: Create per-user installer
-        if: github.event_name != 'pull_request'
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ".github/installer/RedroForge.iss"'
         shell: pwsh
+
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = "artifacts/RedroForge-Setup-win-x64.exe"
+          if (-not (Test-Path $installer)) { throw "Inno Setup did not produce the installer." }
+          $file = Get-Item $installer
+          if ($file.Length -lt 1000000) { throw "Installer output is unexpectedly small ($($file.Length) bytes)." }
+          Write-Host "Installer verified: $($file.Length) bytes."
 
       - name: Upload Windows portable build
         if: github.event_name != 'pull_request'
