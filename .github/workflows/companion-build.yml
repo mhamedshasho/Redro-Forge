@@ -48,7 +48,6 @@ jobs:
         run: dotnet build companion/RedroForge.Companion/RedroForge.Companion.csproj --configuration Release
 
       - name: Publish self-contained Windows x64 application
-        if: github.event_name != 'pull_request'
         run: >-
           dotnet publish companion/RedroForge.Companion/RedroForge.Companion.csproj
           --configuration Release
